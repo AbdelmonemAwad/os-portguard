@@ -12,6 +12,13 @@ those needs the switch.
 Plugin Changelog
 ================
 
+1.0.4
+
+* Source headers put right and checked, each release saved at Software
+  Heritage, and where the scripts come from in their usage
+* Official source and credit: a notice in the README, the full text in
+  NOTICE, and the origin lines in each source file's header
+
 1.0.3
 
 * automatic isolation, off until turned on: a device os-netreport 1.0.7
