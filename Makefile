@@ -10,7 +10,7 @@
 # lines, or presenting such a work without them, infringes the author's copyright.
 #
 PLUGIN_NAME=		portguard
-PLUGIN_VERSION=		1.0.3
+PLUGIN_VERSION=		1.0.4
 PLUGIN_COMMENT=		Block devices inside the network by their MAC address
 PLUGIN_MAINTAINER=	eg2@live.com
 
