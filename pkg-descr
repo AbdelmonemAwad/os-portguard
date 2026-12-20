@@ -12,6 +12,11 @@ those needs the switch.
 Plugin Changelog
 ================
 
+1.0.4
+
+* Every source file names where it comes from and carries the project's
+  notice; no code line changes
+
 1.0.3
 
 * automatic isolation, off until turned on: a device os-netreport 1.0.7
