@@ -162,9 +162,8 @@ read on 2026-10-22 (~~os-trafficpriority's docs/research.md~~
 the switch's TCAM matches a frame's first 48 octets under a mask - its MAC addresses and its EtherType
 among them - and one of its actions sends the frame to no port. That is both halves of this plugin's
 aim at the port itself~~, and it would stop the frames between two devices too~~ (those already pass
-the coprocessor, above); ~~writing it goes through os-xgs-npu, which is not to be changed until its
-owner decides~~ but 254 of its 256 entries are already the vendor's, read the same day - entries 3
-and 255 are free - so the TCAM is not free to use for this plugin's rules.
+the coprocessor, above); but 254 of its 256 entries are already the vendor's, read the same day -
+entries 3 and 255 are free - so the TCAM is not free to use for this plugin's rules.
 
 ## What is tested
 
@@ -317,10 +316,10 @@ and, when the release is ahead of what is installed, downloads the archive the m
 carries - the same script a hand install runs. A change merged on `main` reaches an installed
 firewall when it is released, not before.
 
-- **Signed releases** (since 2026-11-07). A release is installed only as its owner signed it. It carries
+- **Signed releases** (since 2026-11-07). A release is installed only as signed with the project's release key. It carries
   `os-portguard-<tag>.tar.gz`, the tag's tree made by `git archive`; `release.json`, the manifest - the tag, its
   commit and date, the archive's SHA-256 and size; and `release.json.sig`, the manifest's Ed25519 signature, made by
-  the owner's private signing repository, never by this repository's CI. The public keys are installed in
+  the project's private signing repository, never by this repository's CI. The public keys are installed in
   `/usr/local/opnsense/scripts/portguard/release-keys/`. A release whose signature does not verify with one of them,
   or whose archive is not the one signed, is not installed, and a release not signed is not offered. GitHub's API
   and npuforge.org's copy of it no longer choose what is installed, and the tag's commit is confirmed with GitHub
