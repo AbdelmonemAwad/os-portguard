@@ -32,27 +32,29 @@
 
 # Port Guard for OPNsense
 
-~~Layer 2 rules for the ports of the firewall: a device allowed or blocked inside the network by its MAC address or by the type of frame it sends, before the IP rules see it - and, on a Sophos XGS, in its switch where the switch can enforce them.~~ A device inside the network blocked by its MAC address - or every device of one maker, by the first bytes of the address - at the firewall: OPNsense resolves the addresses listed into the IP addresses the devices use, and the firewall's IP rules block those. Not done (2026-10-29): allowing only the devices listed, which is not written; and matching a frame by its type or blocking in an XGS's switch - see [Not yet, and why](#not-yet-and-why).
+A device inside the network blocked by its MAC address - or every device of one maker, by the first bytes of the address - at the firewall: OPNsense resolves the addresses listed into the IP addresses the devices use, and the firewall's IP rules block those. Since 1.0.3 it can also isolate, for a time set, a device os-netreport records reaching a command-and-control list - off until it is turned on. Not done (2026-10-29): allowing only the devices listed, which is not written; and matching a frame by its type or blocking in an XGS's switch - see [Not yet, and why](#not-yet-and-why).
 
-> ~~**Planned - nothing here runs yet.** This repository was opened on 2026-10-22 to hold
-> Port Guard as a plugin of its own. No code has been written or moved into it, and there is no
-> release.~~
+> **1.0.4, the latest release (2026-12-20):** every source file names where it comes from and carries
+> the project's notice; no code line changed from 1.0.3.
 >
-> ~~**Written, not released (2026-10-22): the first part.** A device blocked by its MAC address, at the
-> firewall. There is no release, and it has not been installed on an appliance yet. What was run is
-> listed under [What is tested](#what-is-tested); what the rest needs is under
-> [Not yet, and why](#not-yet-and-why).~~
+> **1.0.3 (2026-11-18):** automatic isolation, off until turned on - a device os-netreport 1.0.7 records
+> reaching a command-and-control list that os-blocklists blocks is isolated by its MAC address for the
+> time set, shown with its reason, its time and an Undo button. Tried on the second XGS 3300 before the
+> release; see [What is tested](#what-is-tested).
 >
-> **1.0.1 (2026-10-30):** a device listed loses its open connections, `configctl portguard apply` does the whole job, the table emptied when no device is left, and a removal that leaves nothing behind. ~~Tested in qemu on OPNsense 26.7.7 before the release; see~~ Tested in part before the
-> release, in qemu on OPNsense 26.7.7 from the branch that became it; what ran and what did not
-> is under [What is tested](#what-is-tested).
+> **1.0.2 (2026-11-07):** an update installed only as signed - see [Updates](#updates).
+>
+> **1.0.1 (2026-10-30):** a device listed loses its open connections, `configctl portguard apply` does
+> the whole job, the table emptied when no device is left, and a removal that leaves nothing behind.
+> Tested in part before the release, in qemu on OPNsense 26.7.7 from the branch that became it; what
+> ran and what did not is under [What is tested](#what-is-tested).
 >
 > **1.0.0, the first release (2026-10-25): the first part**, a device blocked by its MAC address at
 > the firewall. Installed and its page opened on an XGS 3300 (OPNsense 26.7.7) before the release;
-> ~~no device has been blocked through it yet~~ - since, on 2026-10-29 in qemu, two were: qemu's
-> gateway on the LAN, and a second machine (see [What is tested](#what-is-tested)). Updated from
-> XGS: Updates when os-xgs-npu is installed, or by its own self-update - see [Updates](#updates).
-> What the rest needs is under [Not yet, and why](#not-yet-and-why).
+> since then, on 2026-10-29 in qemu, two devices were blocked through it: qemu's gateway on the LAN,
+> and a second machine (see [What is tested](#what-is-tested)). Updated from XGS: Updates when
+> os-xgs-npu is installed, or by its own self-update - see [Updates](#updates). What the rest needs is
+> under [Not yet, and why](#not-yet-and-why).
 
 <p align="center"><b>Contents:</b> <a href="#what-it-does">What it does</a> &middot; <a href="#not-yet-and-why">Not yet, and why</a> &middot; <a href="#what-is-tested">What is tested</a> &middot; <a href="#installation">Installation</a> &middot; <a href="#updates">Updates</a> &middot; <a href="#where-it-fits">Where it fits</a> &middot; <a href="#licence">Licence</a></p>
 
@@ -73,8 +75,7 @@
   an address the alias has just gained (`cut.py`, from a cron entry); always on. On an XGS,
   os-xgs-npu's drivers take a connection out of the coprocessor once pf no longer holds its state.
   Written on 2026-10-29, after the tests below - until then nothing cut a connection already open,
-  and it went on - and ~~not yet tested~~ tested at Apply that evening, in qemu (below); the cut
-  every minute not yet;
+  and it went on - and tested at Apply that evening, in qemu (below); the cut every minute not yet;
 - **devices seen** - the devices the firewall has seen in the last day, with their interface,
   address and maker, each a click from being blocked; the cards say how many listed devices are
   present and how many addresses pf blocks now;
@@ -128,42 +129,42 @@
   devices the page no longer shows. Turning the option off and Apply let every isolated device go, take
   the alias away and empty its table.
 
-~~a page in the XGS section of OPNsense's menu~~ - it is under **Firewall**, beside Block Lists (under
-**XGS** when os-xgs-npu is installed): it is not for XGS appliances only.
+The page is under **Firewall**, beside Block Lists (under **XGS** when os-xgs-npu is installed): it is
+not for XGS appliances only.
 
 ## Not yet, and why
 
-~~rules by MAC address and by frame type, written as pf's Ethernet rules~~ - OPNsense does not write
-Ethernet rules: its `filter.inc` assembles pf.conf from options, tables, scrubbing, translation and
-filter rules, and the anchors a plugin may register are of those kinds only (`nat`, `binat`, `rdr`,
-`fw`; read in opnsense/core stable/26.7 on 2026-10-22). pf takes its `ether` rules from the main
-ruleset, so a plugin cannot add them without a change to OPNsense itself. Until then:
+**Rules by MAC address and by frame type, as pf's Ethernet rules** - OPNsense does not write Ethernet
+rules: its `filter.inc` assembles pf.conf from options, tables, scrubbing, translation and filter
+rules, and the anchors a plugin may register are of those kinds only (`nat`, `binat`, `rdr`, `fw`;
+read in opnsense/core stable/26.7 on 2026-10-22). pf takes its `ether` rules from the main ruleset, so
+a plugin cannot add them without a change to OPNsense itself. Until then:
 
 - **two devices behind the same switch still reach each other** - their frames never come to the
-  firewall. Except on an XGS 3300's or XGS 136's own front ports, measured 2026-10-25: a frame for
-  the device on another front port never crosses inside the switch but goes to the coprocessor, and
-  traffic routed between two front ports meets the firewall's rules
+  firewall. Except on an XGS 3300's or XGS 136's own front ports, as the vendor's software leaves the
+  switch, measured 2026-10-25: a frame for the device on another front port does not cross inside the
+  switch, and traffic routed between two front ports meets the firewall's rules
   ([os-xgs-npu's measurement](https://github.com/AbdelmonemAwad/os-xgs-npu/blob/main/docs/measurements/frontports-2026-10-25.md));
 - **a frame type** (an EtherType) cannot be matched at all;
-- **a device that changes its MAC address** (private Wi-Fi addresses) is blocked ~~only under the one
-  listed~~ under the one listed, and - measured on 2026-10-29 in qemu, see
+- **a device that changes its MAC address** (private Wi-Fi addresses) is blocked under the one
+  listed, and - measured on 2026-10-29 in qemu, see
   [What is tested](#what-is-tested) - under the IPv4 address it used with it, for as long as
   OPNsense's host discovery holds the two together: one that took another MAC address but kept its
   IPv4 address stayed blocked, through nine minutes and a refresh of the aliases; with a new IPv4
   address as well it was reached at once. Not measured: by the same holding, another device given
   that IPv4 address afterwards would be blocked too, until the old pair is let go.
 
-~~on a Sophos XGS, the rules the 88E6193X switch can hold, kept in the switch, so a blocked device is
-stopped at the port~~ - still the aim, not written: the XGS 136's and 3300's front ports are on the
-88E6193X behind the coprocessor, reached through os-xgs-npu's switch tool. ~~which of the switch's
-address-table entries or port policies can discard a source address is research not yet done~~ -
-read on 2026-10-22 (~~os-trafficpriority's docs/research.md~~
-[os-xgs-npu's discoveries of that day](https://github.com/AbdelmonemAwad/os-xgs-npu/blob/main/docs/findings/discoveries-2026-10-22.md#the-tcam-254-of-256-entries-are-the-vendors)):
+**On a Sophos XGS, the rules kept in its 88E6193X switch**, so a blocked device is stopped at the
+port - still the aim, not written: the XGS 136's and 3300's front ports are on the 88E6193X behind the
+coprocessor, reached through os-xgs-npu's switch tool. Read on 2026-10-22
+([os-xgs-npu's discoveries of that day](https://github.com/AbdelmonemAwad/os-xgs-npu/blob/main/docs/findings/discoveries-2026-10-22.md#the-tcam-254-of-256-entries-are-the-vendors)):
 the switch's TCAM matches a frame's first 48 octets under a mask - its MAC addresses and its EtherType
 among them - and one of its actions sends the frame to no port. That is both halves of this plugin's
-aim at the port itself~~, and it would stop the frames between two devices too~~ (those already pass
-the coprocessor, above); but 254 of its 256 entries are already the vendor's, read the same day -
-entries 3 and 255 are free - so the TCAM is not free to use for this plugin's rules.
+aim at the port itself; but 254 of its 256 entries are already the vendor's, and entries 3 and 255
+are free. Measured on 2026-11-11, entry 3 takes a rule of one's own: a rule loaded there dropped the
+unicast frames it named and left the rest, and broadcast frames it never saw, an earlier entry taking
+them first ([os-xgs-npu's measurement](https://github.com/AbdelmonemAwad/os-xgs-npu/blob/main/docs/measurements/switch-3300-2026-11-11.md)).
+No rule of this plugin's is in the switch.
 
 ## What is tested
 
@@ -193,12 +194,12 @@ OPNsense/Filter` and `filter refresh_aliases`.
 - **The alias.** apply answered `portguard_blocked: added, 1 device(s)`, and OPNsense resolved the
   MAC address to 192.168.1.2. The rules are not in pf after apply alone; the page's filter reload is
   what puts them there. (Since 2026-10-29 `configctl portguard apply` runs those reloads itself, as
-  the page's Apply now does through it; ~~not yet tested~~ tested that evening, below.)
+  the page's Apply now does through it; tested that evening, below.)
 - **The rules.** pf holds `block drop in quick from <portguard_blocked>` and `block drop out quick
   to <portguard_blocked>`, for inet and for inet6.
 - **A device blocked.** The web server was reached before; while the device was listed it was not
   reached; and once the device was removed and applied again, it was reached again.
-- **A separate machine.** A second ~~such~~ machine, a copy of the first once it ran OPNsense 26.7.7 -
+- **A separate machine.** A second machine, a copy of the first once it ran OPNsense 26.7.7 -
   this test and the next ran on 26.7.7, not 26.7 - joined to it by a cable of
   their own - an interface of its own on each, not the LAN. It was listed by its MAC address, read
   from the ARP table, and applied the same way. Before, each machine reached the other (ping). While
@@ -206,8 +207,7 @@ OPNsense/Filter` and `filter refresh_aliases`.
   neither reached the other. Once it was removed and applied again, both did again. pf's table kept
   the address after the last device was removed, but no rule referred to it then. (Since 2026-10-29
   the Apply empties the table when no device is left, and the page counts its addresses only while
-  a rule uses it; ~~not yet tested~~ the emptied table tested that evening, below, the count not
-  yet.)
+  a rule uses it; the emptied table tested that evening, below, the count not yet.)
 - **A device that changes its MAC address.** The second machine, listed by its whole address, took
   another one and kept its IPv4 address: it stayed blocked. OPNsense's host discovery still held the
   listed address with that IPv4 address, so the alias kept it - through nine minutes and a refresh
@@ -216,20 +216,12 @@ OPNsense/Filter` and `filter refresh_aliases`.
   instead, it took another address within them and another IPv4 address, and was blocked again 22
   seconds later: the alias had gained the new one.
 
-Not tested: ~~`apply.php` writing the alias (it saves config.xml), a device blocked~~ (on 2026-10-29
-in qemu, above), ~~the page in a browser~~ (opened on 2026-10-25, above), ~~the package (built by
-`tools/make-package.sh`, added with pkg), and an install on a plain OPNsense, without os-xgs-npu~~
-(on 2026-10-29 in qemu, above). Still not: ~~a device that is a separate machine on the LAN~~ (a
-second machine, on an interface of its own, on 2026-10-29 in qemu, above), ~~and a device that changes
-its MAC address~~ (on 2026-10-29 in qemu, above).
-
-Written after the tests above and ~~not yet tested~~ (2026-10-29), and tested in part that evening,
-below: the cut of the connections a listed
-device already has open, at Apply and every minute; `configctl portguard apply` doing the whole of
-the page's Apply; the table emptied when no device is left, and the page's addresses counted only
-while a rule uses the table; the cards counting devices rather than addresses, and the Block
-button's answer; the checks before the copy; and the removal's stopping of a running cut, its
-deleting of the state and its emptying of a stale table.
+Written after the tests above (2026-10-29), and tested in part that evening, below: the cut of the
+connections a listed device already has open, at Apply and every minute; `configctl portguard apply`
+doing the whole of the page's Apply; the table emptied when no device is left, and the page's
+addresses counted only while a rule uses the table; the cards counting devices rather than
+addresses, and the Block button's answer; the checks before the copy; and the removal's stopping of
+a running cut, its deleting of the state and its emptying of a stale table.
 
 1.0.1's branch, run on 2026-10-29 in qemu on OPNsense 26.7.7, before its release commit, with the
 second machine listed by its MAC address while it held a TLS connection open:
@@ -251,10 +243,21 @@ table, the cards and the Block button's answer, and the checks before the copy.
 Automatic isolation (2026-11-17) is tested by `tools/test-isolate.py`, which the checks run: its
 decisions against files in a temporary directory, the commands it calls stood in for by small scripts
 (pfctl keeping the table in a file), and the rules hook under php. On the second XGS 3300 on 2026-11-16,
-in the first way of this branch (a MAC alias in config.xml): a made-up device isolated - the alias, its
+in the first way of its branch ([#16](https://github.com/AbdelmonemAwad/os-portguard/pull/16), which
+became 1.0.3; a MAC alias in config.xml): a made-up device isolated - the alias, its
 four rules in pf - and let go with Undo, the rules gone; and a device behind a lab link, which
-os-netreport listed with no MAC address, not isolated as a gateway. The external alias and its table
-are to be run on a firewall before this is merged.
+os-netreport listed with no MAC address, not isolated as a gateway.
+
+The external alias and its table ran before the release of 1.0.3, on 2026-11-17 from 10:41 to 10:42 UTC
+([#16](https://github.com/AbdelmonemAwad/os-portguard/pull/16), and 1.0.3's notes), on the second XGS
+3300 (vendor version 22), OPNsense 26.7.9, the branch's files installed, a bench machine as the device
+and os-netreport's `infected.json` given an entry for its address: the device isolated, the table holding
+its address and the firewall's ping to it unanswered; Undo emptying the table, the ping answered, and the
+next run not isolating it again for the same entry; for a newer entry, the device ARP showed at that
+address isolated in place of the one os-netreport named; the option turned off letting it go, and turned
+on again not isolating it for the same entry; afterwards the table gone. Not run on a firewall: an HA
+pair, a device with many addresses (the cap of 64), a login to the GUI or SSH from the device itself, and
+the page in a browser.
 
 ## Installation
 
@@ -266,11 +269,10 @@ It is not in the OPNsense plugin repository, so there is no `pkg install os-port
 sh install/install.sh
 ```
 
-It ~~copies `src/` onto `/usr/local` (the rules hook with it), checks the PHP and the rules hook with
-`php -l` and the Python with `py_compile`,~~ checks the PHP and the rules hook with `php -l` and the
-Python with `py_compile` before anything is copied (since 2026-10-29: checked after the copy, a hook
-with an error stayed where every filter reload includes it), then copies `src/` onto `/usr/local`
-(the rules hook and, since 2026-10-29, the cron entry for the cut with it), puts the page in the menu
+It checks the PHP and the rules hook with `php -l` and the Python with `py_compile` before anything is
+copied (before 2026-10-29 they were checked after the copy, so a hook with an error stayed where every
+filter reload includes it), then copies `src/` onto `/usr/local` (the rules hook and, since 2026-10-29,
+the cron entry for the cut with it), puts the page in the menu
 (`place-menu.sh`: XGS with os-xgs-npu, Firewall without) and records the commit for the self-update.
 Safe to run again: the settings in config.xml are kept. Nothing is blocked until a device is listed
 and applied. **After an update by hand** - or by the self-update under [Updates](#updates), which runs
@@ -291,8 +293,8 @@ its alias and went on holding the addresses (all of this since 2026-10-29); and 
 devices' table in any case.
 
 **From a release's package.** A release carries `os-portguard-<version>.pkg` and `SHA256SUMS`,
-built by `tools/make-package.sh` in the release workflow; ~~installing it has not been tested yet~~
-it was added with pkg on a plain OPNsense on 2026-10-29 - see [What is tested](#what-is-tested).
+built by `tools/make-package.sh` in the release workflow; it was added with pkg on a plain OPNsense on
+2026-10-29 - see [What is tested](#what-is-tested).
 Check it and read it before adding it, as root:
 
 ```sh
