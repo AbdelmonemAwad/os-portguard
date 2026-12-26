@@ -12,6 +12,25 @@ those needs the switch.
 Plugin Changelog
 ================
 
+1.0.5
+
+* A self-check at boot, after every update of OPNsense or of the plugin,
+  and every hour while something is off. Where OPNsense no longer writes
+  the plugin's rules, or arp and ndp their lines, as the plugin needs,
+  the device blocks or the automatic isolation alone are switched off,
+  the log and OPNsense's status say why, and the first look that passes
+  switches them on again
+* The isolation spares whoever has the web GUI open: only the line of a
+  login that was made counts for that now. A name typed at a failed
+  login counted too
+* A group address or zeros in NDP's table is taken for no device
+* The page says that a part is off, above its tabs and beside the
+  devices it concerns
+* What the self-check cannot look at for a while, as in the middle of an
+  update, switches nothing off; after three hours of that it has failed
+* Comments only: how a release is signed, said in the code's own terms
+  in self-update.py
+
 1.0.4
 
 * Every source file names where it comes from and carries the project's
@@ -33,7 +52,7 @@ Plugin Changelog
 
 1.0.2
 
-* an update installed only as its owner signed it: the release's
+* an update installed only as signed: the release's
   manifest checked with the release key this plugin carries, and the
   archive's SHA-256 and size the signed ones
 * the latest release's signature read by the tag its manifest names,
