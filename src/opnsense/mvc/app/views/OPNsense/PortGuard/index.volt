@@ -73,6 +73,11 @@
         }
         /* KIT-JS-END */
 
+        /* what the page says while the self-check has a part switched off (selfcheck.py) */
+        const switched_off = "{{ lang._('switched off by the self-check: something it relies on in OPNsense changed. It is switched on again when a later check passes: every hour, and at the next boot or update.') }}";
+        /* and while that, or switching it on again, is not done yet */
+        const switched_late = "{{ lang._('not yet switched off, or on again, by the self-check: something it relies on in OPNsense changed. It is tried every hour, and at the next boot or update; until then it may be as it was.') }}";
+
         /* A device with several addresses - IPv4, IPv6, a link-local one - is a row of status.py's list
            for each; the cards count devices, by MAC address (2026-10-29: they counted rows, so a device
            with three addresses was three devices). */
@@ -87,7 +92,10 @@
                 return;
             }
             const present = devices(data.seen.filter(function (d) { return d.listed; }));
-            $cards.append(card(!data.enabled ? '' : (data.listed.length ? 'ok' : ''), 'fa-shield', "{{ lang._('Devices listed') }}",
+            /* the blocks switched off by the self-check: said above the tabs, whichever is open */
+            $('#pg-blocks-off').text(plain("{{ lang._('Device blocks') }}" + ': ' + (data.blocks_late ? switched_late : switched_off)))
+                .toggle(!!(data.blocks_off || data.blocks_late));
+            $cards.append(card(!data.enabled || !data.listed.length ? '' : (data.blocks_off || data.blocks_late ? 'warn' : 'ok'), 'fa-shield', "{{ lang._('Devices listed') }}",
                 data.enabled ? String(data.listed.length) : "{{ lang._('off') }}",
                 present + ' ' + "{{ lang._('of them seen now') }}"));
             $cards.append(card(data.blocked_now.length ? 'ok' : '', 'fa-ban', "{{ lang._('Addresses blocked now') }}",
@@ -123,6 +131,9 @@
                         return '<code>' + row[column.id] + '</code>';
                     },
                     block: function (column, row) {
+                        if (row.listed && row.blocks_off) {
+                            return '<span class="label label-warning">' + "{{ lang._('blocked') }}" + ' (' + "{{ lang._('off') }}" + ')</span>';
+                        }
                         if (row.listed) {
                             return '<span class="label label-danger">' + "{{ lang._('blocked') }}" + '</span>';
                         }
@@ -199,8 +210,11 @@
                     (data && data.message ? ' (' + plain(data.message) + ')' : '')).show();
                 return;
             }
-            $('#pg-isolate-note').text(plain("{{ lang._('Automatic isolation is off; it is turned on under Settings.') }}"))
-                .toggle(!data.on);
+            /* off, or switched off by the self-check, which lets go what was isolated */
+            $('#pg-isolate-note').text(plain(data.held_off || data.held_late ?
+                "{{ lang._('Automatic isolation') }}" + ': ' + (data.held_late ? switched_late : switched_off) :
+                "{{ lang._('Automatic isolation is off; it is turned on under Settings.') }}"))
+                .toggle(!data.on || !!data.held_off || !!data.held_late);
             (data.isolated || []).forEach(function (d) {
                 /* the addresses held for it (those that reached the list where none is); a device ARP and
                    NDP show no address of now, one whose MAC address others share, and one the firewall's
@@ -323,6 +337,7 @@
     <button id="refreshAct" class="btn btn-default btn-xs pull-right" type="button" title="{{ lang._('Refresh') }}"><i class="fa fa-fw fa-refresh"></i></button>
     {{ lang._('A listed device is stopped at the firewall: nothing it sends passes through it, and nothing reaches it through it. Two devices behind the same switch still reach each other - their frames never come to the firewall.') }}
 </div>
+<div id="pg-blocks-off" class="alert alert-warning" style="display: none; margin: 0 0 10px;"></div>
 <div id="pg-apply-needed" style="display: none; padding: 0 0 10px;">
     <a href="#settings" id="pg-apply-go" class="text-warning">{{ lang._('List changed; Apply puts it into the firewall.') }}</a>
 </div>

@@ -26,11 +26,12 @@ take a connection out of hardware once pf no longer holds it.
 
 Always on: listing a device means its open connections too, and the page has no switch for it. Built
 on 2026-10-29 from os-blocklists' cut.py, with that one's lessons of the same day: the first run takes
-everything in the table as new, and what the table held is forgotten when the alias goes or Port Guard
-is turned off, so blocking again starts from nothing and cuts what is listed; it is written only when
-the table changed, and by one run at a time. A state is killed by its id, as os-blocklists' are - one
-by its hosts (`pfctl -k <host> -k <host>`) killed nothing there. Never fails its caller; what it could
-not do is in the summary and in the system log, under portguard.
+everything in the table as new, and what the table held is forgotten when the alias goes, Port Guard is
+turned off or the self-check switches the blocks off (selfcheck.py), so blocking again starts from
+nothing and cuts what is listed; it is written only when the table changed, and by one run at a time. A
+state is killed by its id, as os-blocklists' are - one by its hosts (`pfctl -k <host> -k <host>`) killed
+nothing there. Never fails its caller; what it could not do is in the summary and in the system log,
+under portguard.
 
 THE ISOLATED DEVICES (2026-11-17): the same for a second table, portguard_isolated - the devices
 isolate.py isolates for reaching a command-and-control list - while automatic isolation is on and its
@@ -47,6 +48,9 @@ import sys
 import tempfile
 import time
 import xml.etree.ElementTree as ET
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import safemode                                                          # noqa: E402
 
 CONFIG = '/conf/config.xml'
 STATE_DIR = '/var/db/os-portguard/cut'
@@ -217,6 +221,14 @@ def plural(n, word, many=None):
 
 def one(table, snapshot, status):
     """One table's run: (its summary, whether STATUS is to be written)."""
+    # switched off by the self-check (selfcheck.py), or back on with the filter reload still due: the block's rules
+    # are not there, so nothing is cut; what the table held is forgotten, as when Port Guard is off: a listed device
+    # opens connections meanwhile, which the first run with the block back cuts, taking the whole table as new
+    if safemode.held('block') or (table != TABLE and safemode.held('isolate')):
+        forget(snapshot)
+        summary = {'watched': False, 'cut': 0, 'total': status.get('total', 0),
+                   'message': 'cut: switched off by the self-check: nothing cut'}
+        return summary, status.get('message') != summary['message']
     on = watched(table=table)
     summary = {'watched': bool(on), 'cut': 0, 'total': status.get('total', 0)}
     if not on:

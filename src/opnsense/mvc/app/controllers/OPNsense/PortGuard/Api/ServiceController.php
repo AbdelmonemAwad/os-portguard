@@ -31,7 +31,8 @@ class ServiceController extends ApiControllerBase
     public function searchSeenAction()
     {
         $rows = [];
-        foreach (($this->statusAction()['seen'] ?? []) as $device) {
+        $status = $this->statusAction();
+        foreach (($status['seen'] ?? []) as $device) {
             $mac = (string)($device['mac'] ?? '');
             $ip = (string)($device['ip'] ?? '');
             $rows[] = [
@@ -41,6 +42,7 @@ class ServiceController extends ApiControllerBase
                 'ip' => $ip,
                 'vendor' => (string)($device['vendor'] ?? ''),
                 'listed' => !empty($device['listed']),
+                'blocks_off' => !empty($status['blocks_off']),
             ];
         }
         return $this->searchRecordsetBase($rows, ['interface', 'mac', 'ip', 'vendor']);
