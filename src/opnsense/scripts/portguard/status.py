@@ -14,7 +14,7 @@
 What the page shows, as one JSON object: the devices the firewall sees - interface, MAC address, IP
 address, maker - from OPNsense's own list_hosts.py (its host discovery's last day where it is on,
 else the ARP and NDP tables now); which of them are listed; the addresses pf blocks now for the listed devices;
-and the rules' counters.
+the rules' counters; and whether the self-check has the blocks switched off (selfcheck.py), which stops nothing then.
 
     status.py
 
@@ -22,9 +22,14 @@ Read only.
 """
 
 import json
+import os
 import re
 import subprocess
+import sys
 import xml.etree.ElementTree as ET
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import safemode                                                          # noqa: E402
 
 CONFIG = '/conf/config.xml'
 LIST_HOSTS = '/usr/local/opnsense/scripts/interfaces/list_hosts.py'
@@ -51,6 +56,11 @@ def main():
         return
     general = root.find('OPNsense/PortGuard/general')
     enabled = general is None or (general.findtext('enabled') or '1') == '1'
+    # switched off by the self-check (selfcheck.py): said only where something is to be blocked, the isolated
+    # devices' rules being of the same part
+    isolating = general is not None and general.findtext('auto_isolate') == '1'
+    blocks_late = bool((enabled or isolating) and safemode.late('block'))
+    blocks_off = bool((enabled or isolating) and safemode.held('block') and not blocks_late)
     # a device is listed - blocked - only while Port Guard is on: off, the page marked the devices it
     # names as blocked all the same (2026-10-29)
     listed = []
@@ -94,6 +104,8 @@ def main():
 
     print(json.dumps({
         'enabled': enabled,
+        'blocks_off': blocks_off,
+        'blocks_late': blocks_late,
         'source': hosts.get('source'),
         'listed': listed,
         'seen': seen,

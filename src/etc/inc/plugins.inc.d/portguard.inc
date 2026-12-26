@@ -26,19 +26,50 @@
  * list: registered while automatic isolation is on, whether or not the blocked devices are.
  */
 
+/* selfcheck: begin - written by os-xgs-npu's tools/selfcheck/generate.py from selfcheck.json */
+
+/*
+ * Whether the self-check (scripts/portguard/selfcheck.py) switched a part of the plugin off: its record names
+ * the part under "off". PORTGUARD_SELFCHECK_RECORD, where defined, is the record read instead - '' none: the
+ * self-check's own dry run defines it so, to look at what the hook registers with nothing switched off. What
+ * the hook catches it keeps in $GLOBALS['portguard_selfcheck_error'], for that dry run to fail on.
+ */
+function portguard_selfcheck_off($part)
+{
+    $path = defined('PORTGUARD_SELFCHECK_RECORD') ? PORTGUARD_SELFCHECK_RECORD : '/var/db/os-portguard/selfcheck.json';
+    if ($path === '' || !is_readable($path)) {
+        return false;
+    }
+    $record = json_decode((string)@file_get_contents($path), true);
+    return is_array($record) && is_array($record['off'] ?? null) && is_array($record['off'][$part] ?? null);
+}
+
+/* selfcheck: end */
+
 use OPNsense\Firewall\Plugin;
 
 function portguard_firewall(Plugin $fw)
 {
     global $config;
 
+    /* the self-check (scripts/portguard/selfcheck.py) switched the blocks off: no rule, until a check passes */
+    if (portguard_selfcheck_off('block')) {
+        return;
+    }
     $general = $config['OPNsense']['PortGuard']['general'] ?? [];
     $log = ($general['log'] ?? '0') === '1';
-    if (($general['enabled'] ?? '1') === '1' && portguard_alias_on('portguard_blocked')) {
-        portguard_block($fw, 'portguard_blocked', 'Port Guard: blocked devices', $log);
-    }
-    if (($general['auto_isolate'] ?? '0') === '1' && portguard_alias_on('portguard_isolated')) {
-        portguard_block($fw, 'portguard_isolated', 'Port Guard: isolated devices', $log);
+    /* a rule this hook cannot register must not stop the ruleset from loading (os-xgs-npu issue 969): said in
+     * the system log, kept for the self-check's dry run, and the reload goes on */
+    try {
+        if (($general['enabled'] ?? '1') === '1' && portguard_alias_on('portguard_blocked')) {
+            portguard_block($fw, 'portguard_blocked', 'Port Guard: blocked devices', $log);
+        }
+        if (($general['auto_isolate'] ?? '0') === '1' && portguard_alias_on('portguard_isolated')) {
+            portguard_block($fw, 'portguard_isolated', 'Port Guard: isolated devices', $log);
+        }
+    } catch (\Throwable $e) {
+        $GLOBALS['portguard_selfcheck_error'] = $e->getMessage();
+        syslog(LOG_ERR, 'portguard: the block rules were left out: ' . $e->getMessage());
     }
 }
 

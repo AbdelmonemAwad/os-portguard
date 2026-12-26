@@ -1,0 +1,284 @@
+{
+ "firewall": {
+  "constant": "PORTGUARD_SELFCHECK_RECORD",
+  "error": "portguard_selfcheck_error",
+  "function": "portguard_firewall",
+  "hook": "/usr/local/etc/inc/plugins.inc.d/portguard.inc",
+  "marker": "Port Guard: ",
+  "nat": false,
+  "part": "block",
+  "samples": [
+   {
+    "conf": {
+     "descr": "Port Guard: self-check sample in",
+     "direction": "in",
+     "from": "<portguard_blocked>",
+     "ipprotocol": "inet",
+     "log": false,
+     "quick": true,
+     "type": "block"
+    },
+    "prio": 1
+   },
+   {
+    "conf": {
+     "descr": "Port Guard: self-check sample out",
+     "direction": "out",
+     "ipprotocol": "inet6",
+     "log": true,
+     "quick": true,
+     "to": "<portguard_blocked>",
+     "type": "block"
+    },
+    "prio": 1
+   }
+  ]
+ },
+ "kit": 1,
+ "models": [
+  "OPNsense\\PortGuard\\PortGuard"
+ ],
+ "opnsense": [
+  {
+   "entry": "/usr/local/etc/rc.configure_plugins",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "/usr/local/etc/rc.d/configd",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "/usr/local/opnsense/mvc/script/load_phalcon.php",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "/usr/local/opnsense/mvc/script/run_migrations.php",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "/usr/local/opnsense/scripts/firmware/register.php",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "/usr/local/opnsense/scripts/interfaces/list_hosts.py",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiControllerBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiControllerBase::searchRecordsetBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableModelControllerBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableModelControllerBase::addBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableModelControllerBase::delBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableModelControllerBase::getBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableModelControllerBase::searchBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableModelControllerBase::setBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableModelControllerBase::toggleBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\BaseModel",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\FieldTypes\\ArrayField",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\FieldTypes\\BooleanField",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\FieldTypes\\DescriptionField",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\FieldTypes\\IntegerField",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\FieldTypes\\TextField",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\IndexController",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\IndexController::getForm",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\IndexController::getFormGrid",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\IndexController::indexAction",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Core\\Backend",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Core\\Backend::configdRun",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Core\\Backend::configdpRun",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Core\\Config",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Core\\Config::getInstance",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Core\\Config::save",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Firewall\\Alias",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Firewall\\Alias::getByName",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Firewall\\Alias::performValidation",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Firewall\\Alias::serializeToConfig",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Firewall\\Plugin",
+   "part": "block",
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Firewall\\Plugin::registerFilterRule",
+   "part": "block",
+   "section": "classes"
+  },
+  {
+   "entry": "filter refresh_aliases",
+   "part": null,
+   "section": "configd"
+  },
+  {
+   "entry": "filter reload",
+   "part": null,
+   "section": "configd"
+  },
+  {
+   "entry": "filter reload skip_alias",
+   "part": null,
+   "section": "configd"
+  },
+  {
+   "entry": "template reload OPNsense/Filter",
+   "part": null,
+   "section": "configd"
+  },
+  {
+   "entry": "OPNsense/Filter",
+   "part": null,
+   "section": "templates"
+  },
+  {
+   "entry": "/usr/local/www/authgui.inc: Successful login for user '%s' from: %s",
+   "part": null,
+   "path": "/usr/local/www/authgui.inc",
+   "section": "texts",
+   "text": "Successful login for user '%s' from: %s"
+  }
+ ],
+ "own": [
+  "/usr/local/etc/cron.d/portguard",
+  "/usr/local/etc/cron.d/portguard-selfcheck",
+  "/usr/local/etc/inc/plugins.inc.d/portguard.inc",
+  "/usr/local/etc/rc.syshook.d/start/50-portguard-selfcheck",
+  "/usr/local/etc/rc.syshook.d/update/50-portguard-selfcheck",
+  "/usr/local/opnsense/mvc/app/library/OPNsense/System/Status/PortGuardSelfCheckStatus.php",
+  "/usr/local/opnsense/scripts/portguard/safemode.py",
+  "/usr/local/opnsense/scripts/portguard/selfcheck.py",
+  "/usr/local/opnsense/scripts/portguard/selfcheck_core.py",
+  "/usr/local/opnsense/scripts/portguard/selfcheck_data.json",
+  "/usr/local/opnsense/scripts/portguard/selfcheck_probe.php",
+  "/usr/local/opnsense/service/conf/actions.d/actions_portguard.conf"
+ ],
+ "parts": {
+  "block": "the device blocks",
+  "isolate": "the automatic isolation"
+ },
+ "plugin": "os-portguard",
+ "record": "/var/db/os-portguard/selfcheck.json",
+ "services": true,
+ "state_dir": "/var/db/os-portguard",
+ "tag": "portguard",
+ "title": "Port Guard"
+}

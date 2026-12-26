@@ -83,6 +83,11 @@
     "OPNsense/Firewall/Alias/aliases/alias",
     "OPNsense/Gateways/gateway_item"
   ],
+  "texts": {
+    "/usr/local/www/authgui.inc": [
+      "Successful login for user '%s' from: %s"
+    ]
+  },
   "unchecked": {
     "/usr/local/opnsense/mvc/app/models/OPNsense/XGS/Menu/Menu.xml": "os-xgs-npu's",
     "/var/db/netreport/infected.json": "os-netreport's",

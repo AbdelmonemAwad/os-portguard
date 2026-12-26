@@ -56,10 +56,11 @@ each reading - and the MAC addresses ARP and NDP show at any of those. A connect
 device scanning the GUI's or SSH's port opens one. A link-local address counts for none of these:
 fe80::1 is a neighbour of every segment, and an isolated device keeps its own, which no table holds.
 
-ONCE ISOLATED, a device is let go only when its isolation ends, by Undo, when the option is turned off,
-or when its MAC address turns out to be the firewall's own - never for something it can do itself: an
-address it takes (two IPv4 addresses make a MAC address shared), an exception's address it answers ARP
-for, a login. An exception's address it shows is kept out of the table instead.
+ONCE ISOLATED, a device is let go only when its isolation ends, by Undo, when the option is turned off or
+the self-check switches the isolation off (selfcheck.py), or when its MAC address turns out to be the
+firewall's own - never for something it can do itself: an address it takes (two IPv4 addresses make a MAC
+address shared), an exception's address it answers ARP for, a login. An exception's address it shows is
+kept out of the table instead.
 
 UNDO lets a device go at once, and it is not isolated again before its isolation would have ended (a
 device taken for infected by mistake keeps reaching the list, and would be isolated again the next
@@ -100,6 +101,9 @@ import threading
 import time
 import urllib.parse
 import xml.etree.ElementTree as ET
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import safemode                                                          # noqa: E402
 
 CONFIG = '/conf/config.xml'
 INFECTED = '/var/db/netreport/infected.json'
@@ -375,8 +379,11 @@ def ssh_logins():
 
 
 # OPNsense 26.7's web GUI at a login (authgui.inc:184-186): "<page>: Successful login for user '<name>' from:
-# <address>"; the address is taken from the end, as a user name can hold anything
-GUI_LOGIN = re.compile(r"Successful login for user '.*' from: (?P<address>[0-9A-Fa-f:.]+(?:%[\w.]+)?)\s*$")
+# <address>", after the line's structured data; the address is taken from the end, as a user name can hold anything.
+# At the beginning of the message alone: a login that failed is logged with the name as it was typed, so further on
+# the same words are whatever somebody typed at the login page.
+GUI_LOGIN = re.compile(r"^(?:(?:-|(?:\[[^\]]*\])+) )?\S+: Successful login for user '.*' from: "
+                       r"(?P<address>[0-9A-Fa-f:.]+(?:%[\w.]+)?)\s*$")
 STAMP = re.compile(r'^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.\d+)?(Z|[+-]\d\d:?\d\d)$')
 
 
@@ -723,7 +730,10 @@ def released_last(entries, mac):
 # why an isolated device was let go - kept with it in STATE's released, the reason the page gives for not
 # isolating it again - and as the system log says it
 LET_GO = {'undone': 'undone', 'expired': 'its time ran out', 'turned off': 'automatic isolation turned off',
-          'firewall MAC': 'its MAC address is this firewall\'s'}
+          'firewall MAC': 'its MAC address is this firewall\'s',
+          # what the system log says of every device a run lets go while the self-check holds the isolation
+          # off (do_run()): never kept in STATE's released, which keeps them as turned off
+          'held off': 'the self-check switched the isolation off'}
 
 
 def release(released, mac, item, entries, why, until=0):
@@ -918,11 +928,12 @@ def fill_table(want):
     return answer
 
 
-def commit(state, added, gone, summary, exc, alias, now):
+def commit(state, added, gone, summary, exc, alias, now, reasons=None):
     """STATE written, and pf's table made to hold the addresses the isolated devices have now - at every
     run, as addresses move (a lease renewed), and so that a STATE that was lost empties it. exc is this
     run's exceptions, whose addresses the table never holds, and alias the alias's state (alias_state()):
-    Undo is given both as a run is."""
+    Undo is given both as a run is. reasons, where given, is why a device let go was, by its MAC address
+    (a key of LET_GO), for the system log, in place of its record in STATE's released."""
     want = blocked_addresses(state, exc, now) if state.get('isolated') else []
     if alias == 'ready' or (not want and table_now()):
         # nothing to hold and the table still holding addresses (isolation turned off, its alias gone or
@@ -941,7 +952,8 @@ def commit(state, added, gone, summary, exc, alias, now):
             time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(item['until'])),
             '; a MAC address several devices share: only its own addresses held' if item.get('shared') else ''))
     for mac in gone:
-        log('isolation of %s ended: %s' % (mac, LET_GO[let_go_why((state.get('released') or {}).get(mac))]))
+        why = (reasons or {}).get(mac) or let_go_why((state.get('released') or {}).get(mac))
+        log('isolation of %s ended: %s' % (mac, LET_GO[why]))
     save(STATE, state)
 
 
@@ -956,8 +968,14 @@ def do_run(now=None):
         log(NOT_READ)
         return {'run': now, 'status': 'failed', 'message': NOT_READ}
     on, hours = settings(root)
+    # switched off by the self-check (selfcheck.py): as when the owner turns it off - nothing isolated, and
+    # the devices it holds let go - until a later check passes
+    held_off = bool(on and safemode.off('isolate'))
+    on = on and not held_off
     state = load(STATE, {})
     summary = {'run': now, 'on': bool(on)}
+    if held_off:
+        summary['safe_mode'] = True
     # off, nothing isolated, nothing listed as not isolated and nothing in the table: once a minute, nothing
     # to write. The devices let go stay remembered while it is off (step()).
     if not on and not state.get('isolated') and not state.get('skipped') and not table_now():
@@ -969,7 +987,9 @@ def do_run(now=None):
     exc = exceptions(root, state, now, table) if on else {'addr': {}, 'mac': {}}
     added, gone = step(state, entries, exc, on, hours, now)
     summary.update({'isolated': sorted(state['isolated']), 'added': added, 'let_go': gone})
-    commit(state, added, gone, summary, exc, alias_state(root), now)
+    # held off, the system log says the self-check let them go, not the owner, as their records would
+    commit(state, added, gone, summary, exc, alias_state(root), now,
+           dict.fromkeys(gone, 'held off') if held_off else None)
     if exc.get('blind'):
         log('isolate: this firewall\'s own addresses could not be read (ifconfig): nothing new isolated')
         summary['message'] = 'isolate: this firewall\'s own addresses could not be read; nothing new isolated'
@@ -1007,7 +1027,10 @@ def do_list(client, now=None):
     for ip, item in sorted((state.get('skipped') or {}).items()):
         if ip in entries:
             others.append(dict(item, address=ip))
-    return {'on': bool(on), 'hours': hours, 'isolated': rows, 'not_isolated': others}
+    late = bool(on and safemode.late('isolate'))
+    return {'on': bool(on), 'held_off': bool(on and safemode.held('isolate') and not late), 'held_late': late,
+            'hours': hours, 'isolated': rows,
+            'not_isolated': others}
 
 
 def do_undo(mac, client, now=None):

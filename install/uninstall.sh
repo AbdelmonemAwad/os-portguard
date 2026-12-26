@@ -16,6 +16,17 @@
 # when no longer wanted, or turn Port Guard and automatic isolation off and Apply before removing it,
 # which removes them and empties their tables. The isolated devices' table is emptied here in any case.
 
+# selfcheck: begin - written by os-xgs-npu's tools/selfcheck/generate.py from selfcheck.json
+# The self-check (selfcheck.py): a run still going stopped, and its hooks, its hourly look and its line in
+# OPNsense's status removed by their own names. The bracket keeps the pattern from matching a shell that
+# carries this text.
+/bin/pkill -f '/usr/local/opnsense/scripts/[p]ortguard/selfcheck' 2> /dev/null || true
+rm -f /usr/local/etc/rc.syshook.d/start/50-portguard-selfcheck \
+    /usr/local/etc/rc.syshook.d/update/50-portguard-selfcheck \
+    /usr/local/etc/cron.d/portguard-selfcheck \
+    /usr/local/opnsense/mvc/app/library/OPNsense/System/Status/PortGuardSelfCheckStatus.php
+# selfcheck: end
+
 # the cron entry first, and the rules hook, which would stop a filter reload if it outlived its model
 rm -f /usr/local/etc/cron.d/portguard
 # A cut already running stops now, rather than after its files went (2026-10-29). The bracket keeps

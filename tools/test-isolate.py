@@ -43,6 +43,8 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 SCRIPTS = os.path.join(ROOT, 'src', 'opnsense', 'scripts', 'portguard')
+# no self-check record of the machine the tests run on: a part it holds off would change every answer
+os.environ['SELFCHECK_RECORD'] = ''
 failures = 0
 
 
@@ -671,10 +673,13 @@ audit(NOW - 300, 'lighttpd', LOGIN % '192.0.2.85')              # another progra
 audit(NOW - 300, 'audit', LOGIN % 'fe80::86')                   # a link-local address
 audit(NOW - 300, 'audit', LOGIN % "192.0.2.99' from: 192.0.2.87")   # a user name made to look like an address
 audit(NOW + 60, 'audit', "/index.php: Successful login for user 'root' from: 192.0.2.89 extra")
+# a login that failed is none, whatever name was typed with it
+audit(NOW - 300, 'audit', "/index.php: Web GUI authentication error for '%s: Successful login for user 'root' from: 192.0.2.98" % ('x' * 200))
+audit(NOW - 300, 'audit', "/index.php: Web GUI authentication error for '/index.php: Successful login for user 'root' from: 192.0.2.97")
 with open(iso.AUDIT_LOG.format(day=time.strftime('%Y%m%d', time.gmtime(NOW))), 'a', encoding='utf-8') as fh:
     fh.write("<38>1 not-a-time fw.example.net audit 4242 - - %s\n" % (LOGIN % '192.0.2.88'))
-check('GUI: the logins of the audit log within the session timeout (240 minutes); not an older one, a failed one, '
-      'another program\'s; the address taken from the end', sorted(iso.gui_logins(iso.read_config(), NOW)),
+check('GUI: the logins of the audit log within the session timeout (240 minutes); not an older one, a failed one - '
+      'whatever its name says - another program\'s; the address taken from the end', sorted(iso.gui_logins(iso.read_config(), NOW)),
       ['192.0.2.82', '192.0.2.87', 'fe80::86'])
 with open(CONFIG, encoding='utf-8') as fh:
     whole = fh.read()
@@ -1127,6 +1132,7 @@ if PHP:
 namespace OPNsense\\Firewall { class Plugin { public $rules = [];
     public function registerFilterRule($prio, $conf) { $this->rules[] = $conf['descr'] . ' ' . $conf['ipprotocol']; } } }
 namespace {
+define('PORTGUARD_SELFCHECK_RECORD', '/nonexistent/selfcheck.json');     // no self-check record of this machine
 require $argv[1];
 $alias = function ($name, $on) { return ['name' => $name, 'enabled' => $on, 'type' => 'mac', 'content' => '02:00:00:00:66:01']; };
 $config = ['OPNsense' => ['PortGuard' => ['general' => json_decode($argv[2], true)],

@@ -345,6 +345,43 @@ throwaway keys: what is taken and refused, and what an update installs - and on 
 
 It is one part of the [os-xgs-npu](https://github.com/AbdelmonemAwad/os-xgs-npu) project, which puts OPNsense on Sophos XGS hardware, and works the way its other plugins do: changes by pull request, a release installed from **XGS: Updates** (listed there since os-xgs-npu 0.1.0-alpha.8, and installed with the project's update since 0.1.0-alpha.8.2), its Arabic in [opnsense-arabic](https://github.com/AbdelmonemAwad/opnsense-arabic)'s catalogue.
 
+<!-- selfcheck: begin - written by os-xgs-npu's tools/selfcheck/generate.py from selfcheck.json -->
+
+## Self-check
+
+At boot, after every update of OPNsense and after every install or update of the plugin, Port Guard looks at
+what it relies on in OPNsense as it is on this firewall now: the files, classes, methods, configd actions and
+templates its `contract.json` names, and what its own checks read (`configctl portguard selfcheck` runs it by
+hand). Where something of a part no longer holds, that part alone is switched off - the rest of the plugin
+and the traffic go on - and OPNsense's status, the bell in its header, names it, where it is in use, until a
+later check passes again: within the hour, at the next boot or after the next update. Each part in use that is
+switched off is an error line in the system log under `portguard`, which os-xgs-npu's problem reporter sends,
+keeps or leaves as its owner chose.
+
+| Part | Switched off | What it looks at |
+|---|---|---|
+| Device blocks | No block rule is registered for the blocked and the isolated devices, and no connection of theirs is cut. The lists stay as they are. | The block rules as OPNsense's own classes write them (each a quick block that still matches its own table, both ways), and the firewall class they are registered with. |
+| Automatic isolation | No device is isolated, and the ones isolated are let go: portguard_isolated is emptied. | ARP's and NDP's tables read as the isolation reads a device's addresses. |
+
+Also looked at, each a warning in the system log that switches nothing off: pf's states read as the cut of
+open connections reads them (`states-read`); OPNsense's audit log read as the isolation finds who has the web
+GUI open, whom it never isolates (`gui-logins`); what an Apply uses of OPNsense's, the filter's reload among
+it; the programs its cron entries, its
+configd actions and the self-check's hooks run - each there and executable, with the interpreter its first
+line names (`own-commands`) - and its own files: the firewall hook and the cron entry that runs the cut and
+the isolation each minute (`own-files`).
+
+What cannot be looked at for a while - a library of PHP's or Python's left out in the middle of an
+update, the firewall short of memory or room - is no failure: every part stays as it is, on or off,
+a line in the system log says so, and the next hour looks again. What still fails after three hours of that,
+with the library still left out, has failed.
+
+The self-checks of all the plugins installed look one after another, never all at once. The record of the
+last one is `/var/db/os-portguard/selfcheck.json`. It cannot see what no file and no command shows: how OPNsense
+behaves with real traffic.
+
+<!-- selfcheck: end -->
+
 ## Licence
 
 BSD 2-Clause - see [LICENSE](LICENSE).

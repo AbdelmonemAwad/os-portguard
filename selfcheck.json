@@ -1,0 +1,46 @@
+{
+ "selfcheck": 1,
+ "plugin": "os-portguard",
+ "scripts": "portguard",
+ "tag": "portguard",
+ "title": "Port Guard",
+ "location": "/ui/portguard",
+ "status": "PortGuardSelfCheck",
+ "parts": {
+  "block": {
+   "name": "the device blocks",
+   "label": "Device blocks",
+   "off": "No block rule is registered for the blocked and the isolated devices, and no connection of theirs is cut. The lists stay as they are.",
+   "looks": "The block rules as OPNsense's own classes write them (each a quick block that still matches its own table, both ways), and the firewall class they are registered with."
+  },
+  "isolate": {
+   "name": "the automatic isolation",
+   "label": "Automatic isolation",
+   "off": "No device is isolated, and the ones isolated are let go: portguard_isolated is emptied.",
+   "looks": "ARP's and NDP's tables read as the isolation reads a device's addresses."
+  }
+ },
+ "contract": {
+  "classes:OPNsense\\Firewall\\Plugin": "block"
+ },
+ "skip": [
+  "files:/usr/local/opnsense/mvc/app/views/layout_partials/base_bootgrid_table.volt",
+  "files:/usr/local/opnsense/mvc/app/views/layout_partials/base_dialog.volt",
+  "files:/usr/local/opnsense/mvc/app/views/layout_partials/base_form.volt"
+ ],
+ "firewall": {
+  "part": "block",
+  "marker": "Port Guard: ",
+  "function": "portguard_firewall",
+  "samples": [
+   {"prio": 1, "conf": {"ipprotocol": "inet", "descr": "Port Guard: self-check sample in", "from": "<portguard_blocked>", "direction": "in", "type": "block", "log": false, "quick": true}},
+   {"prio": 1, "conf": {"ipprotocol": "inet6", "descr": "Port Guard: self-check sample out", "to": "<portguard_blocked>", "direction": "out", "type": "block", "log": true, "quick": true}}
+  ]
+ },
+ "own": [
+  "src/etc/inc/plugins.inc.d/portguard.inc",
+  "src/etc/cron.d/portguard"
+ ],
+ "warnings": "Also looked at, each a warning in the system log that switches nothing off: pf's states read as the cut of\nopen connections reads them (`states-read`); OPNsense's audit log read as the isolation finds who has the web\nGUI open, whom it never isolates (`gui-logins`); what an Apply uses of OPNsense's, the filter's reload among\nit; the programs its cron entries, its\nconfigd actions and the self-check's hooks run - each there and executable, with the interpreter its first\nline names (`own-commands`) - and its own files: the firewall hook and the cron entry that runs the cut and\nthe isolation each minute (`own-files`).",
+ "models": ["OPNsense\\PortGuard\\PortGuard"]
+}

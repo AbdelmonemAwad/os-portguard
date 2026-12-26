@@ -1,0 +1,145 @@
+{
+ "rules": [
+  {
+   "conf": {
+    "#priority": 1,
+    "descr": "Port Guard: blocked devices in",
+    "direction": "in",
+    "from": "<portguard_blocked>",
+    "ipprotocol": "inet",
+    "label": "f5b9dff785882b301fc9f236d4c90844",
+    "log": true,
+    "quick": true,
+    "type": "block"
+   },
+   "text": "#debug:Gateway not allowed for block rules\nblock in log quick inet from {<portguard_blocked>} to {any} label \"f5b9dff785882b301fc9f236d4c90844\" # Port Guard: blocked devices in\n"
+  },
+  {
+   "conf": {
+    "#priority": 1,
+    "descr": "Port Guard: blocked devices out",
+    "direction": "out",
+    "ipprotocol": "inet",
+    "label": "58edcac66e8948d49022bf1624803514",
+    "log": true,
+    "quick": true,
+    "to": "<portguard_blocked>",
+    "type": "block"
+   },
+   "text": "#debug:Gateway not allowed for block rules\nblock out log quick inet from {any} to {<portguard_blocked>} label \"58edcac66e8948d49022bf1624803514\" # Port Guard: blocked devices out\n"
+  },
+  {
+   "conf": {
+    "#priority": 1,
+    "descr": "Port Guard: blocked devices in",
+    "direction": "in",
+    "from": "<portguard_blocked>",
+    "ipprotocol": "inet6",
+    "label": "0343fe13d21a8e63b64977e361a968dc",
+    "log": true,
+    "quick": true,
+    "type": "block"
+   },
+   "text": "#debug:Gateway not allowed for block rules\nblock in log quick inet6 from {<portguard_blocked>} to {any} label \"0343fe13d21a8e63b64977e361a968dc\" # Port Guard: blocked devices in\n"
+  },
+  {
+   "conf": {
+    "#priority": 1,
+    "descr": "Port Guard: blocked devices out",
+    "direction": "out",
+    "ipprotocol": "inet6",
+    "label": "04dfbb333d3b6ed7a268c5c7200118f7",
+    "log": true,
+    "quick": true,
+    "to": "<portguard_blocked>",
+    "type": "block"
+   },
+   "text": "#debug:Gateway not allowed for block rules\nblock out log quick inet6 from {any} to {<portguard_blocked>} label \"04dfbb333d3b6ed7a268c5c7200118f7\" # Port Guard: blocked devices out\n"
+  },
+  {
+   "conf": {
+    "#priority": 1,
+    "descr": "Port Guard: isolated devices in",
+    "direction": "in",
+    "from": "<portguard_isolated>",
+    "ipprotocol": "inet",
+    "label": "6c123d9f19c044b0c70673ea9342735f",
+    "log": true,
+    "quick": true,
+    "type": "block"
+   },
+   "text": "#debug:Gateway not allowed for block rules\nblock in log quick inet from {<portguard_isolated>} to {any} label \"6c123d9f19c044b0c70673ea9342735f\" # Port Guard: isolated devices in\n"
+  },
+  {
+   "conf": {
+    "#priority": 1,
+    "descr": "Port Guard: isolated devices out",
+    "direction": "out",
+    "ipprotocol": "inet",
+    "label": "404288b2cdbb1d314a985cc1f10abb75",
+    "log": true,
+    "quick": true,
+    "to": "<portguard_isolated>",
+    "type": "block"
+   },
+   "text": "#debug:Gateway not allowed for block rules\nblock out log quick inet from {any} to {<portguard_isolated>} label \"404288b2cdbb1d314a985cc1f10abb75\" # Port Guard: isolated devices out\n"
+  },
+  {
+   "conf": {
+    "#priority": 1,
+    "descr": "Port Guard: isolated devices in",
+    "direction": "in",
+    "from": "<portguard_isolated>",
+    "ipprotocol": "inet6",
+    "label": "23c54b975f05c43af4a8fad2ed23c598",
+    "log": true,
+    "quick": true,
+    "type": "block"
+   },
+   "text": "#debug:Gateway not allowed for block rules\nblock in log quick inet6 from {<portguard_isolated>} to {any} label \"23c54b975f05c43af4a8fad2ed23c598\" # Port Guard: isolated devices in\n"
+  },
+  {
+   "conf": {
+    "#priority": 1,
+    "descr": "Port Guard: isolated devices out",
+    "direction": "out",
+    "ipprotocol": "inet6",
+    "label": "787d39572e23916210340094c5d92850",
+    "log": true,
+    "quick": true,
+    "to": "<portguard_isolated>",
+    "type": "block"
+   },
+   "text": "#debug:Gateway not allowed for block rules\nblock out log quick inet6 from {any} to {<portguard_isolated>} label \"787d39572e23916210340094c5d92850\" # Port Guard: isolated devices out\n"
+  },
+  {
+   "conf": {
+    "#priority": 1,
+    "descr": "Port Guard: self-check sample in",
+    "direction": "in",
+    "from": "<portguard_blocked>",
+    "ipprotocol": "inet",
+    "label": "276090fd71375fd23f92b0f235991675",
+    "log": false,
+    "quick": true,
+    "type": "block"
+   },
+   "text": "#debug:Gateway not allowed for block rules\nblock in quick inet from {<portguard_blocked>} to {any} label \"276090fd71375fd23f92b0f235991675\" # Port Guard: self-check sample in\n"
+  },
+  {
+   "conf": {
+    "#priority": 1,
+    "descr": "Port Guard: self-check sample out",
+    "direction": "out",
+    "ipprotocol": "inet6",
+    "label": "04dfbb333d3b6ed7a268c5c7200118f7",
+    "log": true,
+    "quick": true,
+    "to": "<portguard_blocked>",
+    "type": "block"
+   },
+   "text": "#debug:Gateway not allowed for block rules\nblock out log quick inet6 from {any} to {<portguard_blocked>} label \"04dfbb333d3b6ed7a268c5c7200118f7\" # Port Guard: self-check sample out\n"
+  }
+ ],
+ "written_by": "opnsense/core 26.7 Firewall classes (Plugin, FilterRule, Rule, Util)"
+}
