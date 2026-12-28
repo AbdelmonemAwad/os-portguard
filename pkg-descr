@@ -12,6 +12,10 @@ those needs the switch.
 Plugin Changelog
 ================
 
+1.0.6
+
+* Only a login that was made spares a device, and a failed reload is said
+
 1.0.5
 
 * A self-check at boot, after every update of OPNsense or of the plugin,
