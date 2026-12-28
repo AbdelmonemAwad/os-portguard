@@ -45,7 +45,9 @@
       "configdpRun"
     ],
     "OPNsense\\Core\\Config": [
+      "__toString",
       "getInstance",
+      "lock",
       "save"
     ],
     "OPNsense\\Firewall\\Alias": [
@@ -84,8 +86,11 @@
     "OPNsense/Gateways/gateway_item"
   ],
   "texts": {
+    "/usr/local/etc/inc/filter.inc": [
+      "unlink('/tmp/rules.debug.error');"
+    ],
     "/usr/local/www/authgui.inc": [
-      "Successful login for user '%s' from: %s"
+      "Successful login for user '%s' from: %s\", $_POST['usernamefld'], $_SERVER['REMOTE_ADDR']), LOG_NOTICE)"
     ]
   },
   "unchecked": {

@@ -50,7 +50,8 @@ NEVER ISOLATED - a fixed exception, checked at every run: the firewall's own add
 /tmp, the default routes), the HA peer's addresses config.xml's hasync gives - pfsync's peer and the
 configuration sync's target, a host name there resolved within RESOLVE_WAIT seconds (ha_peers()), not
 the peer's other addresses - every address logged in to its SSH (utmpx, as who(1) prints it) or to its
-web GUI within the GUI's session timeout (the audit log's logins), every address the page was opened
+web GUI within the GUI's session timeout (the audit log's logins, kept in STATE once read; one that
+failed is none, whatever was typed as its name), every address the page was opened
 from in the last MANAGER_DAYS days - the page passes its client address ($_SERVER['REMOTE_ADDR']) on
 each reading - and the MAC addresses ARP and NDP show at any of those. A connection is not a login: a
 device scanning the GUI's or SSH's port opens one. A link-local address counts for none of these:
@@ -384,7 +385,20 @@ def ssh_logins():
 # the same words are whatever somebody typed at the login page.
 GUI_LOGIN = re.compile(r"^(?:(?:-|(?:\[[^\]]*\])+) )?\S+: Successful login for user '.*' from: "
                        r"(?P<address>[0-9A-Fa-f:.]+(?:%[\w.]+)?)\s*$")
+# A line's first field, "<37>1": eight times its facility, and its severity. OPNsense logs a login as a notice, and one
+# that failed as an error, a warning and debug lines (authgui.inc:210, AuthenticationFactory.php). Its releases before
+# 26.7.4 let PHP write a message with line breaks as so many lines, each with the severity of the whole: after a line
+# break in a name typed at the login page a line can read as a login from its first word to its last. Its severity is
+# still the one of a login that failed.
+SEVERITY = re.compile(r'^<(\d{1,3})>1$')
+NOTICE, FAILED_LOGIN = 5, (3, 4, 7)
 STAMP = re.compile(r'^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.\d+)?(Z|[+-]\d\d:?\d\d)$')
+
+
+def severity(field):
+    """The severity in the first field of a line of the audit log; None for anything else."""
+    found = SEVERITY.match(field)
+    return int(found.group(1)) % 8 if found else None
 
 
 def stamp(text):
@@ -428,34 +442,53 @@ def tail(path, limit):
     return lines[1:] if size > limit else lines
 
 
-def gui_logins(root, now):
-    """The addresses logged in to this firewall's web GUI within its session timeout, as neighbour_key()
-    gives them. OPNsense writes
-    "Successful login for user '<name>' from: <address>" into its audit log at each login (authgui.inc:184-186,
-    through auth_log(): the program "audit", auth.inc:37-42) - unless "Disable logging of web GUI successful
-    logins" is set (system/webgui/quietlogin), when none is found here and only the page's client address
-    counts. A session left unused for system/webgui/session_timeout minutes - 240 where empty - is ended
-    (authgui.inc:219-236, ControllerRoot.php:131-160), so a login longer ago than that is not counted, nor
-    one longer ago than MANAGER_DAYS. The log's lines are RFC 5424 ("<pri>1 time host program pid msgid sd
-    message"); the newest AUDIT_READ bytes of a day's file are read."""
+def gui_window(root):
+    """The seconds a login to the web GUI counts. A session left unused for system/webgui/session_timeout minutes -
+    240 where empty - is ended (authgui.inc:219-236, ControllerRoot.php:131-160), so a login longer ago than that is
+    not counted, nor one longer ago than MANAGER_DAYS."""
     try:
         minutes = float((root.findtext('system/webgui/session_timeout') or '').strip() or GUI_MINUTES)
     except ValueError:
         minutes = GUI_MINUTES
-    window = int(min((minutes if minutes > 0 else GUI_MINUTES) * 60, MANAGER_DAYS * 86400))
-    out = set()
+    return int(min((minutes if minutes > 0 else GUI_MINUTES) * 60, MANAGER_DAYS * 86400))
+
+
+def gui_logins(root, now):
+    """{address: when} of the newest login of each address to this firewall's web GUI within gui_window(), the
+    address as neighbour_key() gives it. OPNsense writes
+    "Successful login for user '<name>' from: <address>" into its audit log at each login (authgui.inc:184-186,
+    through auth_log(): the program "audit", auth.inc:37-42), a notice - unless "Disable logging of web GUI successful
+    logins" is set (system/webgui/quietlogin), when none is found here and only the page's client address
+    counts. The log's lines are RFC 5424 ("<pri>1 time host program pid msgid sd
+    message"); the newest AUDIT_READ bytes of a day's file are read."""
+    window = gui_window(root)
+    out = {}
     for path in audit_files(now, window):
         for raw in tail(path, AUDIT_READ):
             if b'Successful login for user' not in raw:
                 continue
             parts = raw.decode('utf-8', 'replace').rstrip('\r').split(' ', 6)
-            if len(parts) < 7 or not re.match(r'^<\d+>1$', parts[0]) or parts[3] != 'audit':
+            if len(parts) < 7 or severity(parts[0]) != NOTICE or parts[3] != 'audit':
                 continue
             at, found = stamp(parts[1]), GUI_LOGIN.search(parts[6])
             key = neighbour_key(found.group('address')) if found else ''
             if at is not None and -AHEAD <= now - at <= window and key:
-                out.add(key)
+                out[key] = max(at, out.get(key, at))
     return out
+
+
+def web_logins(root, state, now):
+    """The addresses logged in to the web GUI: gui_logins()'s, and those an earlier run found there, kept in STATE's
+    logins for gui_window(). Each run reads the end of the log only, and what is written after a login - by somebody
+    who types long names at the login page again and again, two lines of up to 8 kB each time - or a log cleared would
+    take the login out of what is read while its session goes on."""
+    window, kept = gui_window(root), state.get('logins')
+    logins = {key: number(at) for key, at in (kept if isinstance(kept, dict) else {}).items()
+              if norm_ip(key) and -AHEAD <= now - number(at) <= window}
+    for key, at in gui_logins(root, now).items():
+        logins[key] = max(at, logins.get(key, at))
+    state['logins'] = logins
+    return set(logins)
 
 
 HOST_NAME = re.compile(r'^(?=.{1,253}$)[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?)*\.?$')
@@ -535,7 +568,7 @@ def ha_peers(root, state=None, now=0):
 
 def exceptions(root, state, now, table=None):
     """{'addr': {address: why}, 'mac': {mac: why}} - what is never isolated, each with its reason - from
-    config.xml's root, STATE's page clients and ARP and NDP now (table, read here where not given)."""
+    config.xml's root, STATE's page clients and logins, and ARP and NDP now (table, read here where not given)."""
     addr, mac = {}, {}
     table = neighbours() if table is None else table
     mine, my_macs = own()
@@ -560,7 +593,7 @@ def exceptions(root, state, now, table=None):
     # a login, not a connection: a device scanning the GUI's or SSH's port opens one, and the
     # anti-lockout rule lets it. A link-local source counts for nothing here: fe80::1 is a neighbour of
     # every segment, and an isolated device keeps its own, which no table holds.
-    add([key for key in ssh_logins() | gui_logins(root, now) if not link_local(key)],
+    add([key for key in ssh_logins() | web_logins(root, state, now) if not link_local(key)],
         'logged in to the web GUI or SSH of this firewall')
     for ip, seen in (state.get('managers') or {}).items():
         if not isinstance(seen, dict) or now - number(seen.get('at')) > MANAGER_DAYS * 86400 or link_local(ip):

@@ -46,6 +46,12 @@ jobs:
       - name: self-update.py takes a release only as signed
         run: python3 tools/test-self-update.py
 
+      # And how install/install.sh lays a release down: install/copy-files.sh, each file whole, and none of them
+      # where the disk has no room for all; the release keys the release holds and no other; and configd restarted
+      # though another plugin's install restarts it at that moment.
+      - name: A release's files laid down whole or not at all
+        run: python3 tools/test-copy-files.py
+
   isolation:
     name: automatic isolation
     runs-on: ubuntu-latest
@@ -57,6 +63,41 @@ jobs:
       # isolated and who never is, undo, expiry, the option off. php is the runner's, for the hook.
       - name: Automatic isolation against files standing in for the firewall
         run: python3 tools/test-isolate.py
+
+      # Each script that reads config.xml, while OPNsense saves it: the file is emptied first and written
+      # when the new text is built, and what it says is waited for, not taken for the defaults.
+      - name: The configuration read while it is saved
+        run: python3 tools/test-config-read.py
+
+      # apply.php with stand-ins for OPNsense's classes: the aliases made, and removed - or switched off where
+      # something else in the configuration OPNsense holds names one.
+      - name: Apply makes the aliases, and removes none that is named elsewhere
+        run: php tools/test-apply.php
+
+      # The pf tables a removal empties: those of the aliases config.xml no longer has, once it is whole - a
+      # save empties the file first, and an empty one names no alias.
+      - name: A removal empties the tables of aliases gone, and no other
+        run: python3 tools/test-removal.py
+
+  install:
+    name: apply, install and removal
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # apply.php against stand-ins for OPNsense's classes, and the page's script under node: what an Apply
+      # whose filter reload did not load says. php and node are the runner's.
+      - name: Apply, and what the page says of it
+        run: python3 tools/test-apply.py
+
+      # install/install.sh copies src/ whole; install/uninstall.sh names what it removes.
+      - name: Every file the installer lays down is removed by the uninstaller
+        run: sh tools/check-uninstall.sh .
+
+      # The installer and the removal, run in a temporary root with stand-ins for service, configctl, pfctl, pkill
+      # and daemon: what is left afterwards, of the files and of the rules and tables in pf.
+      - name: Install and removal, in a temporary root
+        run: python3 tools/test-install.py
 
   syntax:
     name: syntax
@@ -123,7 +164,8 @@ jobs:
           # Each file's result counts: under bash -e a failing left side of && does not stop the step,
           # so 'sh -n "$f" && echo' failed only when the last file failed.
           rc=0
-          for f in install/*.sh tools/*.sh pkg/*.sh src/etc/rc.d/* src/etc/rc.syshook.d/**/*; do
+          # tests/behaviour/ is sent to a lab appliance by os-xgs-npu's tools/behaviour/run.py.
+          for f in install/*.sh tools/*.sh pkg/*.sh tests/behaviour/*.sh src/etc/rc.d/* src/etc/rc.syshook.d/**/*; do
             [ -f "$f" ] || continue
             head -n1 "$f" | grep -q '^#!' || continue
             if sh -n "$f"; then echo "ok $f"; else echo "FAILED $f"; rc=1; fi

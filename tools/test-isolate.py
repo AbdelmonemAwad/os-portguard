@@ -656,31 +656,42 @@ check('SSH: the addresses utmpx shows logged in (who), a link-local one with its
 fixture('who', '')
 
 
-def audit(when, program, message):
-    """A line of OPNsense's audit log, RFC 5424, into the file of its day."""
+def audit(when, program, message, number=37):
+    """A line of OPNsense's audit log, RFC 5424, into the file of its day: a login a notice (<37>), as OPNsense
+    writes it, one that failed an error (<35>) and a warning (<36>)."""
     path = iso.AUDIT_LOG.format(day=time.strftime('%Y%m%d', time.gmtime(when)))
     with open(path, 'a', encoding='utf-8') as fh:
-        fh.write('<38>1 %s fw.example.net %s 4242 - [meta sequenceId="1"] %s\n' % (
-            time.strftime('%Y-%m-%dT%H:%M:%S+00:00', time.gmtime(when)), program, message))
+        fh.write('<%d>1 %s fw.example.net %s 4242 - [meta sequenceId="1"] %s\n' % (
+            number, time.strftime('%Y-%m-%dT%H:%M:%S+00:00', time.gmtime(when)), program, message))
 
 
 LOGIN = "/index.php: Successful login for user 'root' from: %s"
 audit(NOW - 600, 'audit', LOGIN % '192.0.2.82')                 # ten minutes ago: the day before's file
 audit(NOW - 5 * 3600, 'audit', LOGIN % '192.0.2.83')            # five hours ago: past the session timeout
-audit(NOW - 300, 'audit', "/index.php: Web GUI authentication error for 'root' from 192.0.2.84")
-audit(NOW - 300, 'audit', 'user root could not authenticate for WebGui. [using x + y]')
+audit(NOW - 300, 'audit', "/index.php: Web GUI authentication error for 'root' from 192.0.2.84", 35)
+audit(NOW - 300, 'audit', 'user root could not authenticate for WebGui. [using x + y]', 36)
 audit(NOW - 300, 'lighttpd', LOGIN % '192.0.2.85')              # another program's line
 audit(NOW - 300, 'audit', LOGIN % 'fe80::86')                   # a link-local address
 audit(NOW - 300, 'audit', LOGIN % "192.0.2.99' from: 192.0.2.87")   # a user name made to look like an address
 audit(NOW + 60, 'audit', "/index.php: Successful login for user 'root' from: 192.0.2.89 extra")
 # a login that failed is none, whatever name was typed with it
-audit(NOW - 300, 'audit', "/index.php: Web GUI authentication error for '%s: Successful login for user 'root' from: 192.0.2.98" % ('x' * 200))
-audit(NOW - 300, 'audit', "/index.php: Web GUI authentication error for '/index.php: Successful login for user 'root' from: 192.0.2.97")
+audit(NOW - 300, 'audit', "/index.php: Web GUI authentication error for '%s: Successful login for user 'root' from: 192.0.2.98" % ('x' * 200), 35)
+audit(NOW - 300, 'audit', "/index.php: Web GUI authentication error for '/index.php: Successful login for user 'root' from: 192.0.2.97", 35)
+# nor with a line break in that name: OPNsense before 26.7.4 wrote what followed as a line of its own, which reads as a
+# login but for its severity, the failed login's (syslog() of PHP 8.5 with OPNsense 26.7.3's auth_log() and authgui.inc's
+# two messages, the name "x", a line break, LOGIN % '192.0.2.96', a line break and "y")
+for number, first, last in ((36, 'user x', 'y could not authenticate for WebGui. [using A + B]'),
+                            (39, 'user x', 'y failed authentication for WebGui on A via B'),
+                            (35, "/index.php: Web GUI authentication error for 'x", "y' from 192.0.2.84")):
+    for line in (first, LOGIN % '192.0.2.96', last):
+        audit(NOW - 300, 'audit', line, number)
 with open(iso.AUDIT_LOG.format(day=time.strftime('%Y%m%d', time.gmtime(NOW))), 'a', encoding='utf-8') as fh:
-    fh.write("<38>1 not-a-time fw.example.net audit 4242 - - %s\n" % (LOGIN % '192.0.2.88'))
+    fh.write("<37>1 not-a-time fw.example.net audit 4242 - - %s\n" % (LOGIN % '192.0.2.88'))
 check('GUI: the logins of the audit log within the session timeout (240 minutes); not an older one, a failed one - '
-      'whatever its name says - another program\'s; the address taken from the end', sorted(iso.gui_logins(iso.read_config(), NOW)),
-      ['192.0.2.82', '192.0.2.87', 'fe80::86'])
+      'whatever its name says, on a line of its own too - another program\'s; the address taken from the end',
+      sorted(iso.gui_logins(iso.read_config(), NOW)), ['192.0.2.82', '192.0.2.87', 'fe80::86'])
+check('the severity of a line, from the number it begins with', [iso.severity(t) for t in (
+    '<37>1', '<35>1', '<36>1', '<39>1', '<13>1', '<37>2', '37', '')], [5, 3, 4, 7, 5, None, None, None])
 with open(CONFIG, encoding='utf-8') as fh:
     whole = fh.read()
 with open(CONFIG, 'w', encoding='utf-8') as fh:
@@ -707,6 +718,44 @@ answer = iso.do_run(NOW + 60)
 check('an isolated device logged in to SSH from its link-local address: not let go', (answer.get('let_go'),
       ONE_MAC in state()['isolated']), ([], True))
 fixture('who', '')
+# a device that types a login's words after a line break at the login page is isolated all the same
+os.remove(iso.STATE)
+fixture('arp', ARP_TEXT + arp_line('192.0.2.82', TWO_MAC) + arp_line('192.0.2.96', ONE_MAC))
+fixture('ndp', NDP_BEFORE)
+infected({'192.0.2.82': entry(NOW - 30, TWO_MAC), '192.0.2.96': entry(NOW - 30, ONE_MAC)})
+iso.do_run(NOW)
+check('a device that typed a login\'s words at the login page is isolated; the one logged in is not',
+      (sorted(state()['isolated']), sorted(state()['skipped'])), ([ONE_MAC], ['192.0.2.82']))
+# what is written after a login takes it out of the part of the log that is read: names of 8 kB typed at the login page,
+# until past AUDIT_READ, in the login's own file and in the next day's; then the log cleared. A run has seen the login
+kept_read, iso.AUDIT_READ = iso.AUDIT_READ, 64 * 1024
+for when in (NOW - 599, NOW + 30):
+    for n in range(9):
+        audit(when, 'audit', "/index.php: Web GUI authentication error for '%s" % ('x' * 8100), 35)
+infected({'192.0.2.82': entry(NOW + 50, TWO_MAC)})
+iso.do_run(NOW + 60)
+check('a login that long names typed after it push out of what is read: still logged in for a run after one that saw it',
+      (sorted(iso.gui_logins(iso.read_config(), NOW + 60)), state()['skipped'].get('192.0.2.82', {}).get('reason')),
+      ([], 'logged in to the web GUI or SSH of this firewall'))
+iso.AUDIT_READ = kept_read
+for name in os.listdir(AUDIT):
+    os.remove(os.path.join(AUDIT, name))
+infected({'192.0.2.82': entry(NOW + 110, TWO_MAC)})
+iso.do_run(NOW + 120)
+check('... and with the audit log cleared', state()['skipped'].get('192.0.2.82', {}).get('reason'),
+      'logged in to the web GUI or SSH of this firewall')
+kept = dict(state(), logins={'192.0.2.82': NOW - 600, '192.0.2.83': 'yesterday', 'x': NOW, '192.0.2.84': NOW + 7200})
+check('... as long as a login counts: not past the session timeout, nor one from a time that is no login\'s',
+      [sorted(iso.web_logins(iso.read_config(), kept, when)) for when in (NOW + 60, NOW - 600 + 240 * 60, NOW - 599 + 240 * 60)],
+      [['192.0.2.82'], ['192.0.2.82'], []])
+check('... and a list of them that is none is as an empty one', [sorted(iso.web_logins(iso.read_config(), {'logins': bad}, NOW))
+      for bad in (None, [], 'x', 3)], [[], [], [], []])
+# a later login of the same address counts from its own time, whichever is read first
+audit(NOW - 500, 'audit', LOGIN % '192.0.2.82')
+audit(NOW - 550, 'audit', LOGIN % '192.0.2.82')
+kept = {'logins': {'192.0.2.82': NOW - 600}}
+check('... each address by its newest login', (sorted(iso.web_logins(iso.read_config(), kept, NOW)), kept['logins']),
+      (['192.0.2.82'], {'192.0.2.82': NOW - 500}))
 fixture('arp', ARP_TEXT)
 fixture('ndp', NDP_BEFORE)
 for name in os.listdir(AUDIT):
@@ -1074,7 +1123,7 @@ fixture('states', 'all tcp 192.0.2.66:51000 -> 198.51.100.7:443       ESTABLISHE
         '   id: 00000000000000dd creatorid: 00000001\n')
 tool('pfctl', '''case "$1 $2 $3 $4" in
 "-t "*" -T show") f="%s/pf-$2"; [ -f "$f" ] && cat "$f" || exit 1 ;;
-"-ss -vv"*) cat "%s/states" ;;
+"-ss -vv"*) cat "%s/states" || exit 1 ;;
 "-k id -k "*) echo "$4" >> "%s" ;;
 esac''' % (FIX, FIX, KILLS))
 
@@ -1105,6 +1154,14 @@ check('cut: the isolated table not watched with automatic isolation off', cut.wa
 config(auto='1', aliases=ALIASES)
 check('cut: the isolated table watched with it on and its alias there', cut.watched(table=cut.ISOLATED), True)
 config(auto='1', enabled='0', aliases=ALIASES)
+# pf's states not read - pfctl fails: nothing cut, and what the table gained is not taken for looked at
+os.rename(os.path.join(FIX, 'states'), os.path.join(FIX, 'states-away'))
+n = len(logged)
+summary = cut.run()
+check('cut: pf\'s states not read - nothing killed, said, and nothing kept of the table',
+      (kills(), summary['isolated'].get('error'), len(logged) - n, os.path.exists(cut.ISOLATED_SNAPSHOT)),
+      ([], 'the open connections could not be read', 1, False))
+os.rename(os.path.join(FIX, 'states-away'), os.path.join(FIX, 'states'))
 summary = cut.run()
 check('cut: blocked devices off, isolation on - only the isolated devices\' states killed', kills(),
       ['00000000000000aa', '00000000000000bb'])
@@ -1117,6 +1174,21 @@ check('cut: a second run, nothing new in the table: nothing killed', kills(), []
 config(auto='1', aliases=ALIASES)
 cut.run()
 check('cut: blocked devices on again - their table cut as before', kills(), ['00000000000000cc'])
+# in the minute pfctl fails, a device gains one address and has lost another, which it has again a minute later: what
+# that one opened in between is cut too
+os.remove(KILLS)
+fixture('pf-portguard_blocked', '   192.0.2.99\n')
+os.rename(os.path.join(FIX, 'states'), os.path.join(FIX, 'states-away'))
+cut.run()
+check('cut: pf\'s states not read, an address gained and one lost - neither is kept', cut.load(cut.SNAPSHOT, None), [])
+os.rename(os.path.join(FIX, 'states-away'), os.path.join(FIX, 'states'))
+fixture('pf-portguard_blocked', '   192.0.2.10\n   192.0.2.99\n')
+cut.run()
+check('... and both are new at the next run: their open connections cut', kills(), ['00000000000000cc', '00000000000000dd'])
+fixture('pf-portguard_blocked', '   192.0.2.10\n')
+os.remove(KILLS)
+cut.run()
+check('... one that is listed still is not cut again', kills(), [])
 config(auto='0', aliases=ALIASES)
 cut.run()
 check('cut: isolation off - the isolated snapshot forgotten, the blocked one kept',

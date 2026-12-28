@@ -15,7 +15,8 @@ off, with stand-ins and no OPNsense; the common part is tools/test-selfcheck-cor
     (tools/fixtures/selfcheck-rules-26.7.json) pass the common judgement, each matching its own table;
   - states-read and gui-logins, warnings, and arp-read and ndp-read on what FreeBSD and OPNsense 26.7 print, passing,
     and on lines they cannot read, failing; an entry that a neighbour put into the NDP table, and a login that failed with
-    the words of one that did not as its name, fail nothing, and one whose name breaks the line switches nothing off;
+    the words of one that did not as its name, fail nothing, nor does one whose name breaks the line, and no part goes
+    off by the logins;
   - in use: the blocks while Port Guard is on, the isolation while it is turned on; switch() and residue();
   - cut.py cuts nothing while the blocks are off, nor the isolated devices' while the isolation is off, and
     cuts once they are back what a listed device opened meanwhile;
@@ -118,7 +119,7 @@ ok(selfcheck.ndp_read() == '' and not any(m.startswith(('01:', '33:', '00:')) fo
 audit = os.path.join(WORK, 'audit.log')
 now = int(time.time())
 stamp = time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime(now - 60)) + 'Z'
-GOOD = "<38>1 %s fw.example audit 1234 - [meta sequenceId=\"1\"] /index.php: Successful login for user 'root' from: 192.0.2.50\n" % stamp
+GOOD = "<37>1 %s fw.example audit 1234 - [meta sequenceId=\"1\"] /index.php: Successful login for user 'root' from: 192.0.2.50\n" % stamp
 isolate.audit_files = lambda now, window: [audit]
 with open(audit, 'w') as h:
     h.write(GOOD + '<38>1 %s fw.example sshd 99 - [meta] something else\n' % stamp)
@@ -126,19 +127,24 @@ ok(selfcheck.gui_logins() == '', 'a login to the web GUI as OPNsense 26.7 writes
 with open(audit, 'w') as h:
     h.write(GOOD + "%s fw.example audit: Successful login for user 'root' from: 192.0.2.51\n" % stamp)
 ok('1 of 2 logins' in selfcheck.gui_logins(), 'a login written otherwise fails: an address the isolation would not spare')
+with open(audit, 'w') as h:
+    h.write(GOOD + GOOD.replace('<37>1', '<38>1'))
+ok('1 of 2 logins' in selfcheck.gui_logins(), '... and one that is no notice: the isolation takes notices alone')
 for sd, name in (('[meta sequenceId="2"] ', "x: Successful login for user 'y' from: nowhere"), ('- ', "Successful login for user 'y"),
                  ('[a b="1"][meta sequenceId="2"] ', "/index.php: Successful login for user 'y' from: 192.0.2.52 ")):
     with open(audit, 'w') as h:
-        h.write(GOOD + "<37>1 %s fw.example audit 1234 - %s/index.php: Web GUI authentication error for '%s' from 192.0.2.53\n" % (stamp, sd, name))
+        h.write(GOOD + "<35>1 %s fw.example audit 1234 - %s/index.php: Web GUI authentication error for '%s' from 192.0.2.53\n" % (stamp, sd, name))
     ok(selfcheck.gui_logins() == '', 'a login that failed, its name the words of one that did not: not looked at (%s)' % name)
 with open(audit, 'w') as h:
     h.write(GOOD.replace('from: ', 'at '))
 ok('1 of 1 logins' in selfcheck.gui_logins(), 'a login at the beginning of its message, written otherwise, fails')
 with open(audit, 'w') as h:
-    h.write(GOOD + "<37>1 %s fw.example audit 1234 - [meta] /index.php: Web GUI authentication error for 'x\n"
-            "<37>1 %s fw.example audit 1234 - [meta] Successful login for user 'y' from 192.0.2.53\n" % (stamp, stamp))
-ok('1 of 2 logins' in selfcheck.gui_logins() and [c[1] for c in core.CHECKS if c[0] == 'gui-logins'] == [None],
-   'a login that failed under a name with a line break, a login\'s words after it: said, and no part goes off by it')
+    h.write(GOOD + ''.join("<%d>1 %s fw.example audit 1234 - [meta] %s\n" % (number, stamp, line) for number, line in (
+        (36, 'user x'), (36, "Successful login for user 'y"), (36, 'could not authenticate for WebGui. [using A + B]'),
+        (35, "/index.php: Web GUI authentication error for 'x"), (35, "Successful login for user 'y' from 192.0.2.53"))))
+ok(selfcheck.gui_logins() == '' and [c[1] for c in core.CHECKS if c[0] == 'gui-logins'] == [None],
+   'a login that failed under a name with a line break, a login\'s words after it: not looked at, and no part goes off by '
+   'the logins (%s)' % selfcheck.gui_logins())
 with open(audit, 'w') as h:
     h.write(GOOD.replace('[meta sequenceId="1"]', '-') + GOOD.replace('[meta', '[a b="1"][meta'))
 ok(selfcheck.gui_logins() == '', 'a login with no structured data, or with more of it, is read')

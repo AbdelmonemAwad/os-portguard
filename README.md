@@ -71,7 +71,10 @@ A device inside the network blocked by its MAC address - or every device of one 
 - **the rules** - registered by the plugin at every filter reload (`plugins.inc.d/portguard.inc`, as
   os-crowdsec does): nothing from a listed device passes the firewall, on any interface, and nothing
   reaches it through the firewall. They come before the interface rules, the anti-lockout rule
-  included, and are never added to the owner's own rules;
+  included, and are never added to the owner's own rules. A device added, changed or taken off the
+  list waits for an Apply, on the Settings tab, and the page says so above its tabs until one went
+  well. An Apply whose filter reload did not load the rules says so in red, with why: configd's
+  answer, or that pf refused the rules and goes on with those before;
 - **open connections cut** - a rule stops new connections only. The connections a listed device
   already has open are cut when Apply puts it into the firewall, and every minute those to or from
   an address the alias has just gained (`cut.py`, from a cron entry); always on. On an XGS,
@@ -111,7 +114,9 @@ A device inside the network blocked by its MAC address - or every device of one 
   seconds - and the MAC addresses at those, not the peer's other addresses; an address logged in to
   its SSH, or to its web GUI within the GUI's session timeout (with "Disable logging of web GUI
   successful logins" set, only the address the page is opened from counts) - a connection to either
-  is not a login; and an address the page was opened from in the last 7 days. A MAC address the ARP
+  is not a login, nor is a login that failed, whatever was typed as its name, and a login to the web
+  GUI once read in OPNsense's audit log is remembered until the timeout, whatever is written there
+  after it; and an address the page was opened from in the last 7 days. A MAC address the ARP
   table shows with more than one IPv4 address at the time - a repeater that puts its own MAC address
   on its clients' traffic - is isolated by the addresses that reached the list only, and those it had
   before it showed a second one, not by its clients'. Only IPv4 tells: a router that translates
@@ -261,6 +266,28 @@ on again not isolating it for the same entry; afterwards the table gone. Not run
 pair, a device with many addresses (the cap of 64), a login to the GUI or SSH from the device itself, and
 the page in a browser.
 
+Tested by the checks against stand-ins for OPNsense and pf (2026-12-27), and most of it on two firewalls since
+(below): what an Apply says of a filter reload that did not load, a setting another page saves meanwhile, and the
+page's note that a changed list waits for Apply (`tools/test-apply.py`); the rules and tables an installation and a
+removal leave in pf (`tools/test-install.py`); a login to the web GUI remembered, a name typed at a failed
+one that reads like a login, and the cut looking again where pf's states could not be read
+(`tools/test-isolate.py`).
+
+On an XGS 3300 with OPNsense 26.7.11, on 2026-12-28, beside 1.0.5 and with the page's own buttons: a line with a
+failed login's severity that reads like a login did not count as one, a true login's did; an Apply whose rules pf
+refused said so in red while the four rules of before stayed; one with configd stopped said that nothing came back;
+what another page saved while an Apply wrote the aliases was kept; the note that the list waits for Apply came after
+a device was added, switched off and deleted; and the removal while pf refused its rules named the four rules left
+and exited 1, where the one after it left none. On an XGS 136 the same day: the two lines, the change saved
+meanwhile, the page, and what the block and the cut rely on in pf (`tests/behaviour/`). Not run on a firewall: a
+login remembered once the log is cleared; pf's states that cannot be read; configd coming back late.
+
+config.xml while OPNsense saves it - emptied first, written when the new text is built - is tested by the
+checks, not on a firewall: `tools/test-config-read.py` asks `cut.py` and `status.py` with a save under way;
+`tools/test-apply.php` runs `apply.php` with OPNsense's classes stood in for, its aliases made, removed, or
+switched off where a rule names one; and `tools/test-removal.py` runs each remover's lines about the blocked
+devices' table on a config.xml that is whole, being saved, or never whole.
+
 ## Installation
 
 It is not in the OPNsense plugin repository, so there is no `pkg install os-portguard`.
@@ -276,7 +303,8 @@ copied (before 2026-10-29 they were checked after the copy, so a hook with an er
 filter reload includes it), then copies `src/` onto `/usr/local` (the rules hook and, since 2026-10-29,
 the cron entry for the cut with it), puts the page in the menu
 (`place-menu.sh`: XGS with os-xgs-npu, Firewall without) and records the commit for the self-update.
-Safe to run again: the settings in config.xml are kept. Nothing is blocked until a device is listed
+Safe to run again: the settings in config.xml are kept, and where the disk has no room for the new files,
+the ones before stay as they were. Nothing is blocked until a device is listed
 and applied. **After an update by hand** - or by the self-update under [Updates](#updates), which runs
 this script - press **Apply** on the Settings tab once: the copy replaces the plugin's files, not what
 an earlier version's Apply made, and Apply makes the aliases as the new version keeps them (an earlier
@@ -284,15 +312,16 @@ build of automatic isolation made `portguard_isolated` a MAC alias, which OPNsen
 itself, refilling the table `isolate.py` empties at an Undo).
 `sh install/uninstall.sh` removes the plugin and its rules; the `portguard_blocked` and
 `portguard_isolated` aliases stay in Firewall: Aliases, blocking nothing, the isolated devices' table
-emptied.
+emptied. Where the filter reload it does last does not load, the rules stay in pf until one does: it
+says how many, and exits 1.
 
 **Before removing it**, turn **Enabled** and automatic isolation off and **Apply** to take the aliases
 away as well: the Apply removes each (switches it off instead when a rule of the owner's names it) and
 empties its pf table. The removal itself, by the script or by pkg, stops a cut or an isolation that is
 running; deletes what they kept in `/var/db/os-portguard`, the list of isolated devices with it;
-empties the blocked devices' pf table when its alias is gone and no rule uses it, as a table outlives
-its alias and went on holding the addresses (all of this since 2026-10-29); and empties the isolated
-devices' table in any case.
+empties the blocked devices' pf table when its alias is gone, as a table outlives its alias and went
+on holding the addresses (all of this since 2026-10-29); and empties the isolated devices' table in any
+case.
 
 **From a release's package.** A release carries `os-portguard-<version>.pkg` and `SHA256SUMS`,
 built by `tools/make-package.sh` in the release workflow; it was added with pkg on a plain OPNsense on
@@ -306,7 +335,8 @@ pkg add os-portguard-*.pkg
 ```
 
 `pkg delete os-portguard` takes the rules hook with the files and reloads the filter, so the rules
-leave pf; the settings and the `portguard_blocked` and `portguard_isolated` aliases stay, blocking
+leave pf - where that reload does not load, it says how many stay in pf until one does; the settings
+and the `portguard_blocked` and `portguard_isolated` aliases stay, blocking
 nothing, the isolated devices' table emptied (see **Before removing it**, above). The same package is
 built on the firewall from a checkout with `sh tools/make-package.sh -o /tmp`.
 
@@ -342,6 +372,8 @@ firewall when it is released, not before.
 Tested by `tools/test-self-update.py`, which the checks run - releases made and signed in the test with
 throwaway keys: what is taken and refused, and what an update installs - and on an XGS 3300 through the
 *Plugins* tab, with seven other plugins: [the plugins' signed releases, measured](https://github.com/AbdelmonemAwad/os-xgs-npu/blob/main/docs/measurements/signed-plugin-releases-2026-11-07.md).
+How a release is laid down is tested by `tools/test-copy-files.py`: each file whole, by a rename, and none of
+them where the disk has no room for all; and what the package's removal takes of a release installed over it.
 
 ## Where it fits
 
@@ -378,9 +410,11 @@ update, the firewall short of memory or room - is no failure: every part stays a
 a line in the system log says so, and the next hour looks again. What still fails after three hours of that,
 with the library still left out, has failed.
 
-The self-checks of all the plugins installed look one after another, never all at once. The record of the
-last one is `/var/db/os-portguard/selfcheck.json`. It cannot see what no file and no command shows: how OPNsense
-behaves with real traffic.
+The self-checks of all the plugins installed look one after another, so that they do not load the firewall
+together; one that has waited half an hour for its turn looks all the same. The record of the
+last one is `/var/db/os-portguard/selfcheck.json`. It cannot see what no file and no command shows - how OPNsense
+behaves with real traffic - which os-xgs-npu's behaviour tests look at on a lab appliance before a release
+reaches anyone.
 
 <!-- selfcheck: end -->
 

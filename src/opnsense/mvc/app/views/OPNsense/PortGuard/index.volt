@@ -87,7 +87,8 @@
 
         function draw(data) {
             const $cards = $('#pg-cards').empty();
-            if (!data || data.error) {
+            /* a call that failed - the web server's error, a session that ended - hands over {} */
+            if (!data || data.error || !data.seen) {
                 $cards.append(card('bad', 'fa-shield', "{{ lang._('Port Guard') }}", "{{ lang._('Status could not be read.') }}", ''));
                 return;
             }
@@ -174,6 +175,12 @@
                         refresh();
                     });
                 });
+        });
+
+        /* a device added, changed, switched or deleted in the list waits for Apply too: OPNsense's grid
+           sends this event for each */
+        $(document).on('settings-changed', function () {
+            $('#pg-apply-needed').show();
         });
 
         /* The Isolated devices tab: what isolate.py isolated, why and until when, each with Undo; and
@@ -313,10 +320,16 @@
             saveFormToEndpoint('/api/portguard/settings/set', 'frm_general', function () {
                 ajaxCall('/api/portguard/service/apply', {}, function (data) {
                     done();
+                    const ok = !!data && data.status === 'ok';
                     const lines = (data && data.changes ? data.changes : []).concat(data && data.errors ? data.errors : []);
-                    $('#pg-result').attr('class', data && data.status === 'ok' ? 'text-muted' : 'alert alert-danger')
-                        .text(plain(lines.length ? lines.join(' · ') : "{{ lang._('Nothing to change.') }}")).show();
-                    $('#pg-apply-needed').hide();
+                    /* failed without a word: configd away, or an Apply longer than the two minutes it is waited for */
+                    const silent = ok ? "{{ lang._('Nothing to change.') }}" : "{{ lang._('The apply did not return anything that could be read.') }}";
+                    $('#pg-result').attr('class', ok ? 'text-muted' : 'alert alert-danger')
+                        .text(plain(lines.length ? lines.join(' · ') : silent)).show();
+                    /* the list still waits for an Apply after one that failed */
+                    if (ok) {
+                        $('#pg-apply-needed').hide();
+                    }
                     refresh();
                     refresh_isolated();
                     $('#grid-seen').bootgrid('reload');
