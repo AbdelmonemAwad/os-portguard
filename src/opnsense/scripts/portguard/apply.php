@@ -24,7 +24,8 @@
  * rule into pf): the filter reloaded, which registers the rules; the filter's template and the
  * aliases, which resolve the addresses; and a first round of cut.py, which cuts the connections the
  * devices listed already have open - a rule stops only new ones. And a run of isolate.py, so that
- * automatic isolation turned on or off takes effect at Apply rather than at the next minute.
+ * automatic isolation turned on or off takes effect at Apply rather than at the next minute. A filter
+ * that did not reload is said - failed, with why under errors - as the rules in pf are then those before.
  *
  *   apply.php     print a JSON summary (the page's Apply, and configctl portguard apply)
  */
@@ -39,7 +40,34 @@ use OPNsense\PortGuard\PortGuard;
 const NAME = 'portguard_blocked';
 /* the isolated devices' alias: external, its table kept by isolate.py with pfctl (2026-11-17) */
 const ISOLATED = 'portguard_isolated';
+/* what pf said of the rules the last filter reload gave it: filter.inc takes it away once pf took them */
+const REFUSED = '/tmp/rules.debug.error';
 
+/**
+ * The filter reloaded; '' when pf took the rules, else why not. configd answers "OK", or "Error (N)" with
+ * the status of the script it ran, and configdRun() gives '' where configd is away or took longer than two
+ * minutes. The answer is OK too where pf refused the rules: filter.inc then loads those before them again
+ * and leaves REFUSED where it is. One from before this reload says nothing of it - with the firewall
+ * disabled none is written - nor does an empty one, that of another reload just begun. /tmp/rules.error is
+ * not asked: OPNsense writes it of an alias of ports by URL too, whose rules pf took.
+ */
+function reload_filter(Backend $backend)
+{
+    $began = time();
+    $answer = trim((string)$backend->configdRun('filter reload skip_alias'));
+    if ($answer !== 'OK') {
+        return 'filter reload: ' . ($answer !== '' ? $answer : 'no answer');
+    }
+    clearstatcache();
+    if (is_file(REFUSED) && filesize(REFUSED) > 0 && filemtime(REFUSED) >= $began) {
+        return 'filter reload: pf refused the rules and goes on with those before; OPNsense\'s status says why';
+    }
+    return '';
+}
+
+/* config.xml kept from now until it is saved, as OPNsense's own pages keep it: a change another page saves
+   meanwhile waits, and is not written over with what was read before it */
+Config::getInstance()->lock();
 $settings = new PortGuard();
 $macs = [];
 if ((string)$settings->general->enabled === '1') {
@@ -52,11 +80,14 @@ if ((string)$settings->general->enabled === '1') {
 $macs = array_values(array_unique($macs));
 
 $model = new Alias();
+/* the text of the configuration the model was read from, for what else names an alias. OPNsense has it whole: its
+   reader waits for a save under way. Read from the file here, a save under way would give an empty text, in which
+   no rule of the owner's names an alias: it would be removed, not switched off */
+$text = (string)Config::getInstance();
 $node = $model->getByName(NAME);
 $report = [];
 if (empty($macs)) {
     if ($node !== null) {
-        $text = file_get_contents('/conf/config.xml');
         if (preg_match_all('/\b' . NAME . '\b/', $text) > 1) {
             $node->enabled = '0';
             $report[] = NAME . ': no device listed, but named elsewhere in the configuration - switched off, not removed';
@@ -109,7 +140,6 @@ if ($isolating) {
     $inode->counters = '1';
     $inode->description = 'Port Guard: isolated devices (kept by isolate.py)';
 } elseif ($inode !== null) {
-    $text = file_get_contents('/conf/config.xml');
     if (preg_match_all('/\b' . ISOLATED . '\b/', $text) > 1) {
         $inode->enabled = '0';
         $report[] = ISOLATED . ': automatic isolation off, but named elsewhere in the configuration - switched off, not removed';
@@ -150,12 +180,13 @@ if ($isolated_gone) {
 
 /* the order Firewall: Aliases and the page's Apply always used: the filter, its template, the aliases */
 $backend = new Backend();
-$backend->configdRun('filter reload skip_alias');
+$refused = reload_filter($backend);
 $backend->configdRun('template reload OPNsense/Filter');
 $backend->configdRun('filter refresh_aliases');
 /* then the cut, once the table holds the addresses the aliases' refresh resolved */
 $cut = json_decode($backend->configdRun('portguard cut'), true);
 $isolate = json_decode($backend->configdRun('portguard isolate'), true);
 
-echo json_encode(['status' => 'ok', 'changes' => $report, 'cut' => is_array($cut) ? $cut : null,
-    'isolate' => is_array($isolate) ? $isolate : null]) . "\n";
+echo json_encode(['status' => $refused === '' ? 'ok' : 'failed', 'changes' => $report,
+    'cut' => is_array($cut) ? $cut : null,
+    'isolate' => is_array($isolate) ? $isolate : null] + ($refused === '' ? [] : ['errors' => [$refused]])) . "\n";

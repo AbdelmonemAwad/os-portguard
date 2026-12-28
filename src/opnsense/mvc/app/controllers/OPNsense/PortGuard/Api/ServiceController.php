@@ -65,7 +65,7 @@ class ServiceController extends ApiControllerBase
     /**
      * the Isolated devices tab: the devices isolated for reaching a command-and-control list, and those
      * that were not, with why. The address this page is opened from goes with it: isolate.py keeps it as
-     * an exception it never isolates (the plan's fixed exception).
+     * an exception it never isolates.
      */
     public function isolatedAction()
     {

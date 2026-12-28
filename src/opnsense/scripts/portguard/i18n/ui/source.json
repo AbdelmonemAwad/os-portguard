@@ -40,6 +40,7 @@
  "Something %1$s relies on in OPNsense changed, found by its check at boot or after an update. Switched off until a later check passes: %2$s. The rest of %1$s works.",
  "Something %1$s relies on in OPNsense changed, found by its check at boot or after an update. Switching this off, or on again, is not done yet and is tried every hour: %2$s. The system log says why.",
  "Status could not be read.",
+ "The apply did not return anything that could be read.",
  "The device is let through at once. It is not isolated again before its isolation would have ended, and after that only when os-netreport records a newer connection of it to a command-and-control list.",
  "The firewall does not hold its addresses now.",
  "The isolation could not be undone.",

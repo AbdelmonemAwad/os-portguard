@@ -53,6 +53,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import safemode                                                          # noqa: E402
 
 CONFIG = '/conf/config.xml'
+SAVE_WAIT = 5.0         # seconds a save of config.xml under way is waited for, at most
+SAVE_LOOK = 0.1         # and between two looks at it meanwhile
 STATE_DIR = '/var/db/os-portguard/cut'
 STATUS = os.path.join(STATE_DIR, 'status.json')
 SNAPSHOT = os.path.join(STATE_DIR, 'portguard_blocked.json')
@@ -72,12 +74,30 @@ def log(message):
         pass
 
 
+def config_root(path=CONFIG):
+    """config.xml's root element. OPNsense saves the file in place: Config::save() empties it, builds the new text
+    and only then writes it, so a read that meets a save finds nothing in it, or a text without its end. It is
+    looked at again until it is whole, SAVE_WAIT seconds at most; one that stays broken is an error, as it is to
+    ET.parse(), and one that is not there is one at once. It is read in one piece: a save between two would
+    spoil what began whole. OPNsense's lock is not waited for: a page's action holds it over a whole file."""
+    give_up = time.monotonic() + SAVE_WAIT
+    while True:
+        try:
+            with open(path, 'rb') as handle:
+                text = handle.read()
+            return ET.fromstring(text)
+        except ET.ParseError:
+            if time.monotonic() >= give_up:
+                raise
+        time.sleep(SAVE_LOOK)
+
+
 def watched(path=None, table=TABLE):
     """True when a table is to be watched - for the blocked devices' table Port Guard on, for the
     isolated devices' automatic isolation on, and its alias there and on; False when it is not; None
     when config.xml cannot be read - nothing is cut then, and nothing forgotten."""
     try:
-        root = ET.parse(path or CONFIG).getroot()
+        root = config_root(path or CONFIG)
     except (OSError, ET.ParseError):
         return None
     if table == ISOLATED:
@@ -163,6 +183,15 @@ def state_addresses(line):
         except ValueError:
             continue
     return out
+
+
+def pf_states():
+    """`pfctl -ss -vv`, or None where it could not be read to its end."""
+    try:
+        r = subprocess.run([PFCTL, '-ss', '-vv'], capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout if r.returncode == 0 else None
 
 
 def states(text):
@@ -252,10 +281,18 @@ def one(table, snapshot, status):
     summary.update({'entries': len(now), 'added': len(new)})
 
     if new:
-        try:
-            text = subprocess.run([PFCTL, '-ss', '-vv'], capture_output=True, text=True, timeout=120).stdout
-        except (OSError, subprocess.SubprocessError):
-            text = ''
+        text = pf_states()
+        if text is None:
+            # what the added addresses have open is not known: they are left out of what is kept, so they are new at the
+            # next run too - kept now, their open connections would never be cut. One that left the table is not kept
+            # either: back by then, it is new as well
+            if kept is not None and now - new != kept:
+                save(snapshot, sorted(now - new))
+            summary['error'] = 'the open connections could not be read'
+            summary['message'] = 'cut: ' + summary['error'] + ', tried again at the next run'
+            log(f"{table}: {plural(len(new), 'new address', 'new addresses')} of {len(now)}, {summary['error']}: "
+                'nothing cut, tried again at the next run')
+            return summary, True
         match = Matcher(new)
         for sid, addrs in states(text):
             if not any(a in match for a in addrs):

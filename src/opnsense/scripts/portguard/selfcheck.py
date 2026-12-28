@@ -31,8 +31,8 @@ ITS CHECKS, beside the common ones (opnsense-block, rules-render):
   ndp-read       isolate: ndp -an, the same
   gui-logins     a warning, of no part: the logins to the web GUI in OPNsense's audit log of today read as
                  gui_logins() reads them - an address it cannot read is one it would not keep from being
-                 isolated. No part goes off by it: a name typed at a login that failed can stand in the log as
-                 a line of its own, and whoever typed it would then have switched the isolation off
+                 isolated. No part goes off by it, as anybody can have a line written there: the name typed at a
+                 login that failed
   states-read    a warning, of no part: pf's states read as cut.py reads them (cut.states()): each state's
                  addresses and id. Read otherwise, a connection open before its device was listed goes on
   own-commands   a warning, of no part: the programs its cron entries (cron.d/portguard: the cut and the
@@ -114,9 +114,10 @@ LOGIN_LINE = re.compile(r"^(?:(?:-|(?:\[[^\]]*\])+) )?(?:\S+: )?Successful login
 @core.check('gui-logins', None)
 def gui_logins():
     """Today's logins to the web GUI, as OPNsense writes them in its audit log, read as gui_logins() reads
-    them: its line's RFC 5424 fields, the program audit, the time and the address. The same words further on in a
-    message are a name somebody typed at a login that failed, and are not looked at. After a line break in such a
-    name they begin a line of their own, where OPNsense lets PHP's syslog() cut the message there."""
+    them: its line's RFC 5424 fields, the severity, the program audit, the time and the address. The same words
+    further on in a message are a name somebody typed at a login that failed, and are not looked at; nor are they
+    where they begin a line with such a login's severity: before OPNsense 26.7.4 a line break in the name ended the
+    line (isolate.SEVERITY)."""
     now = int(time.time())
     seen = unread = 0
     for path in isolate.audit_files(now, 86400):
@@ -124,11 +125,12 @@ def gui_logins():
             if b'Successful login for user' not in raw:
                 continue
             parts = raw.decode('utf-8', 'replace').rstrip('\r').split(' ', 6)
-            headed = len(parts) == 7 and re.match(r'^<\d+>1$', parts[0]) is not None
-            if headed and not LOGIN_LINE.match(parts[6]):
+            severity = isolate.severity(parts[0]) if len(parts) == 7 else None
+            if severity is not None and (severity in isolate.FAILED_LOGIN or not LOGIN_LINE.match(parts[6])):
                 continue
             seen += 1
-            if not headed or parts[3] != 'audit' or isolate.stamp(parts[1]) is None or not isolate.GUI_LOGIN.search(parts[6]):
+            if (severity != isolate.NOTICE or parts[3] != 'audit' or isolate.stamp(parts[1]) is None or
+                    not isolate.GUI_LOGIN.search(parts[6])):
                 unread += 1
     if unread:
         return '%d of %d logins to the web GUI in the audit log not read as the isolation reads them' % (unread, seen)

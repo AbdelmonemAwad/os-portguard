@@ -19,7 +19,7 @@
         logs (90, 91), About (99). place-menu.sh copies this file, or own.xml, to the model's
         Menu/Menu.xml.
     -->
-    <XGS VisibleName="XGS" cssClass="fa fa-microchip fa-fw" order="35">
+    <XGS VisibleName="XGS" cssClass="fa fa-microchip" order="35">
         <PortGuard order="56" VisibleName="Port Guard" cssClass="fa fa-shield-halved fa-fw" url="/ui/portguard"/>
     </XGS>
 </menu>

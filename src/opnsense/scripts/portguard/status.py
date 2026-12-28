@@ -30,6 +30,7 @@ import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import safemode                                                          # noqa: E402
+from cut import config_root                                              # noqa: E402
 
 CONFIG = '/conf/config.xml'
 LIST_HOSTS = '/usr/local/opnsense/scripts/interfaces/list_hosts.py'
@@ -50,7 +51,7 @@ def norm(mac):
 
 def main():
     try:
-        root = ET.parse(CONFIG).getroot()
+        root = config_root(CONFIG)
     except (OSError, ET.ParseError):
         print(json.dumps({'error': 'config.xml could not be read'}))
         return

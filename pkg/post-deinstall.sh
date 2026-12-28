@@ -19,6 +19,14 @@
 # the pattern from matching the shell that runs this text.
 /bin/pkill -f '/usr/local/opnsense/scripts/[p]ortguard/' 2> /dev/null || true
 
+# A release installed over this package brought files pkg does not know of, a hook or a line in cron among
+# them. install/copy-files.sh keeps the list of what it laid down: what pkg left of it goes too.
+if [ -f /usr/local/share/os-portguard/files ]; then
+	while IFS= read -r FILE; do
+		rm -f "/usr/local/${FILE}" "/usr/local/${FILE}.pkgsave"
+	done < /usr/local/share/os-portguard/files
+fi
+
 if [ -x /usr/local/opnsense/scripts/firmware/register.php ]; then
 	/usr/local/opnsense/scripts/firmware/register.php remove os-portguard > /dev/null 2>&1 || true
 fi
@@ -46,19 +54,47 @@ rm -rf /var/db/os-portguard /usr/local/opnsense/scripts/portguard/__pycache__
 [ -d /usr/local/opnsense/scripts/portguard ] &&
     find /usr/local/opnsense/scripts/portguard -depth -type d -empty -delete 2> /dev/null
 
-[ -f /usr/local/sbin/configctl ] && /usr/local/sbin/configctl filter reload > /dev/null 2>&1 || true
+# And what the self-update keeps, which it writes outside pkg: its lock from the first check on, and what it
+# installed where it took a release over this package. Left there, os-xgs-npu takes the plugin for one whose
+# install failed, and installs it again with its next update.
+rm -rf /usr/local/share/os-portguard
 
-# The blocked devices' pf table, emptied when its alias is gone and no rule uses it: a table outlives
-# its alias and its rules, and went on holding the addresses (2026-10-29). While the alias is still in
-# Firewall: Aliases the table is OPNsense's to keep, and one a rule still uses is left as it is.
-/sbin/pfctl -v -s Tables 2> /dev/null | awk '$2 == "portguard_blocked" && $1 !~ /r/ { print $2 }' |
-while read -r table; do
-	grep -q "<name>${table}</name>" /conf/config.xml 2> /dev/null && continue
-	/sbin/pfctl -t "${table}" -T flush > /dev/null 2>&1 || true
+# The labels OPNsense gave the plugin's rules when it last wrote its rules, and the time before - where pf
+# refused the last, it holds those - by which pf's own list tells them from the owner's.
+RULES=$(sed -n 's/.* label "\([^"]*\)".* # Port Guard: [bi][a-z]* devices .*/\1/p' /tmp/rules.debug /tmp/rules.debug.old 2> /dev/null)
+# -w: configd, restarted above, may need longer than its rc script waits for the socket
+[ -f /usr/local/sbin/configctl ] && /usr/local/sbin/configctl -w 60 filter reload > /dev/null 2>&1 || true
+
+# The two aliases' pf tables, taken out where the alias is gone: a table outlives its alias and its
+# rules, and went on holding the addresses (2026-10-29). One a rule still holds among them - pf keeps a
+# rule this reload replaced for some seconds more: a kill empties it at once, and pf drops it when it
+# frees the rule. While the alias is still in Firewall: Aliases its table is OPNsense's to keep.
+# config.xml says which aliases are still there, once it is whole: a save empties the file and writes it
+# again (OPNsense's Config::save()), and an alias is not gone because the file is empty. It is given 5
+# seconds to have its end; without one both tables stay.
+for second in 0 1 2 3 4 5; do
+	[ ${second} -eq 0 ] || sleep 1
+	NAMED=$(awk '/<name>portguard_/ { print } /<\/opnsense>/ { whole = 1 } END { exit !whole }' \
+	    /conf/config.xml 2> /dev/null) && WHOLE=yes && break
+	WHOLE=
+done
+[ -z "${WHOLE}" ] || for table in portguard_blocked portguard_isolated; do
+	case ${NAMED} in *"<name>${table}</name>"*) continue ;; esac
+	/sbin/pfctl -t "${table}" -T kill > /dev/null 2>&1 || true
 done
 
 # The isolated devices' table (portguard_isolated, an external alias whose table isolate.py kept):
 # emptied in any case. Nothing else fills it, and kept with the settings it would isolate its
 # devices again for a minute after a reinstall.
 /sbin/pfctl -t portguard_isolated -T flush > /dev/null 2>&1 || true
-echo "Port Guard removed; its aliases, where there are any, stay in Firewall: Aliases"
+
+# None of the plugin's rules is left in pf when that reload loaded. When it did not, OPNsense loads the
+# rule set before it again (filter.inc), the plugin's rules with it: said, in place of a removal that is
+# whole.
+LEFT=0
+[ -n "${RULES}" ] && LEFT=$(/sbin/pfctl -s rules 2> /dev/null | grep -cF -e "${RULES}")
+if [ "${LEFT:-0}" -gt 0 ]; then
+	echo "Port Guard removed, but pf still holds ${LEFT} of its rules: the filter reload did not load (where pf refused it, /tmp/rules.error says why); they go at the next reload that does"
+else
+	echo "Port Guard removed; its aliases, where there are any, stay in Firewall: Aliases"
+fi

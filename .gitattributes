@@ -28,7 +28,9 @@ tools/check-code-language.py export-ignore
 tools/check-private-data.py export-ignore
 tools/check-strings.py export-ignore
 tools/check-uninstall.sh export-ignore
-tools/test-isolate.py export-ignore
+tools/test-* export-ignore
+# The behaviour tests run from os-xgs-npu's tools/behaviour/run.py over ssh; nothing on an appliance reads them.
+/tests/ export-ignore
 # README.md is left out too since 2026-10-30: nothing on an appliance reads it, and an image kept it
 # beside the code (measured on an XGS 3300). LICENSE stays, the terms the code is given under.
 /README.md export-ignore

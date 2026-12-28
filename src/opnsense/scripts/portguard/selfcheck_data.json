@@ -185,7 +185,17 @@
    "section": "classes"
   },
   {
+   "entry": "OPNsense\\Core\\Config::__toString",
+   "part": null,
+   "section": "classes"
+  },
+  {
    "entry": "OPNsense\\Core\\Config::getInstance",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Core\\Config::lock",
    "part": null,
    "section": "classes"
   },
@@ -250,11 +260,18 @@
    "section": "templates"
   },
   {
-   "entry": "/usr/local/www/authgui.inc: Successful login for user '%s' from: %s",
+   "entry": "/usr/local/etc/inc/filter.inc: unlink('/tmp/rules.debug.error');",
+   "part": null,
+   "path": "/usr/local/etc/inc/filter.inc",
+   "section": "texts",
+   "text": "unlink('/tmp/rules.debug.error');"
+  },
+  {
+   "entry": "/usr/local/www/authgui.inc: Successful login for user '%s' from: %s\", $_POST['usernamefld'], $_SERVER['REMOTE_ADDR']), LOG_NOTICE)",
    "part": null,
    "path": "/usr/local/www/authgui.inc",
    "section": "texts",
-   "text": "Successful login for user '%s' from: %s"
+   "text": "Successful login for user '%s' from: %s\", $_POST['usernamefld'], $_SERVER['REMOTE_ADDR']), LOG_NOTICE)"
   }
  ],
  "own": [

@@ -33,12 +33,9 @@ done
 rm -rf "${PYC}"
 trap - EXIT
 
-# plugin files: src/ maps to /usr/local
-# The public keys a release must be signed with for self-update.py to install it (its
-# SIGNED RELEASES) are the set this tree holds and no other: the installed ones go first,
-# so a key the tree dropped goes with this install.
-rm -rf /usr/local/opnsense/scripts/portguard/release-keys
-cp -R "${HERE}/src/" /usr/local/
+# plugin files: src/ maps to /usr/local. copy-files.sh lays each of them down whole or not at all, and
+# leaves the release keys this tree holds and no other.
+sh "${HERE}/install/copy-files.sh" "${HERE}/src" /usr/local/ os-portguard
 chmod 644 /usr/local/opnsense/scripts/portguard/release-keys/*.pub
 chmod 755 /usr/local/opnsense/scripts/portguard/*.py /usr/local/opnsense/scripts/portguard/apply.php \
     /usr/local/opnsense/scripts/portguard/place-menu.sh
@@ -54,11 +51,14 @@ WHERE=$(/usr/local/opnsense/scripts/portguard/place-menu.sh)
 install -d -o root -g wheel -m 0750 /var/db/os-portguard
 
 # reload configd actions, menu and ACL caches; the filter, so the rules hook is read
-service configd restart > /dev/null
+# configd is asked again where another plugin's install was starting it at that moment, which its rc
+# script answers with an error
+service configd restart > /dev/null || { sleep 2; service configd restart > /dev/null; }
 # PHP keeps them in its own temporary directory on 26.7 (/var/lib/php/tmp); /tmp is where they were
 rm -f /var/lib/php/tmp/opnsense_menu_cache.xml /var/lib/php/tmp/opnsense_acl_cache.json \
     /tmp/opnsense_menu_cache.xml /tmp/opnsense_acl_cache.json
-configctl filter reload > /dev/null 2>&1 || true
+# -w: configd, restarted above, may need longer than its rc script waits for the socket
+configctl -w 60 filter reload > /dev/null 2>&1 || true
 
 # selfcheck: begin - written by os-xgs-npu's tools/selfcheck/generate.py from selfcheck.json
 # The self-check (selfcheck.py), as after every install or update of the plugin: its hooks made runnable, and
@@ -68,6 +68,12 @@ configctl filter reload > /dev/null 2>&1 || true
 chmod 755 /usr/local/opnsense/scripts/portguard/selfcheck.py /usr/local/opnsense/scripts/portguard/selfcheck_probe.php \
     /usr/local/etc/rc.syshook.d/start/50-portguard-selfcheck \
     /usr/local/etc/rc.syshook.d/update/50-portguard-selfcheck
+# pkg keeps a file it finds in the place of one of its own as <name>.pkgsave, and cron and OPNsense's hooks run
+# whatever lies in their folders: such a copy of a file of the plugin's is taken away.
+rm -f /usr/local/etc/cron.d/portguard.pkgsave \
+    /usr/local/etc/cron.d/portguard-selfcheck.pkgsave \
+    /usr/local/etc/rc.syshook.d/start/50-portguard-selfcheck.pkgsave \
+    /usr/local/etc/rc.syshook.d/update/50-portguard-selfcheck.pkgsave
 /usr/sbin/daemon -f /usr/local/opnsense/scripts/portguard/selfcheck.py --after install --wait > /dev/null 2>&1 || true
 # selfcheck: end
 
