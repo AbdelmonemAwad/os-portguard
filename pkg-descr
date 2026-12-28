@@ -14,7 +14,26 @@ Plugin Changelog
 
 1.0.6
 
-* Only a login that was made spares a device, and a failed reload is said
+* Apply says in red why the filter's rules did not load: a reload that
+  failed, no answer, or rules pf refused, with those of before still in
+  force. It read as done
+* Only a login that was made keeps an address from being isolated.
+  Before OPNsense 26.7.4 a line break in a name typed at a failed login
+  could read as one. A login once read is remembered until its session's
+  time is over
+* A change another page saves while Apply runs is kept: it could be lost
+* The note that an Apply is due comes for every change of the list and
+  stays until an Apply went well, and a status that cannot be fetched is
+  said
+* Where the filter's reload did not load, the removal says how many of
+  the plugin's rules pf still holds. It said "removed" in every case
+* An install or an update that stops in the middle leaves the version
+  before in place and running: each file is laid down whole, by a
+  rename. The package's removal takes what a later release brought too
+* A configuration OPNsense is just saving is waited for, five seconds at
+  most: it was read as an empty one
+* The self-check looks again where its own record is damaged, and says
+  so where the disk is full
 
 1.0.5
 
