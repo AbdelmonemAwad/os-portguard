@@ -14,7 +14,11 @@ Plugin Changelog
 
 1.0.7
 
-* Block stands beside each device seen
+* The Devices seen tab has its Block button beside each device again.
+  Its column was empty on OPNsense 26.7, and a device could be blocked
+  only by typing its MAC address on the first tab
+* The entry that Block makes for a device of no known vendor no longer
+  has a description that begins with a space
 
 1.0.6
 
