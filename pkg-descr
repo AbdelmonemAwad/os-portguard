@@ -12,6 +12,10 @@ those needs the switch.
 Plugin Changelog
 ================
 
+1.0.7
+
+* Block stands beside each device seen
+
 1.0.6
 
 * Apply says in red why the filter's rules did not load: a reload that
