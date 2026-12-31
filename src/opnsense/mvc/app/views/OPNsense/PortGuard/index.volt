@@ -121,6 +121,24 @@
             toggle: '/api/portguard/settings/toggle_device/'
         });
 
+        /* What stands in the Commands column of the devices seen: Block, or that the device is blocked. OPNsense's grid
+           draws the column whose id is "commands" with the formatter of that name alone, whatever its data-formatter
+           says (opnsense_bootgrid.js, _parseColumns): named "block" only, the button was never drawn. Given under both
+           names, for a grid that still reads data-formatter. */
+        function block_button(column, row) {
+            if (row.listed && row.blocks_off) {
+                return '<span class="label label-warning">' + "{{ lang._('blocked') }}" + ' (' + "{{ lang._('off') }}" + ')</span>';
+            }
+            if (row.listed) {
+                return '<span class="label label-danger">' + "{{ lang._('blocked') }}" + '</span>';
+            }
+            const quoted = function (v) {
+                return String(v === null || v === undefined ? '' : v).replace(/"/g, '&quot;');
+            };
+            return '<button type="button" class="btn btn-default btn-xs pg-block" data-row-id="' + quoted(row.mac) +
+                '" data-ip="' + quoted(row.ip) + '" data-vendor="' + quoted(row.vendor) + '">' + "{{ lang._('Block') }}" + '</button>';
+        }
+
         /* The devices the firewall sees, from the same status script; the API escapes what it
            returns, so nothing here escapes it again. */
         $('#grid-seen').UIBootgrid({
@@ -131,19 +149,8 @@
                     mono: function (column, row) {
                         return '<code>' + row[column.id] + '</code>';
                     },
-                    block: function (column, row) {
-                        if (row.listed && row.blocks_off) {
-                            return '<span class="label label-warning">' + "{{ lang._('blocked') }}" + ' (' + "{{ lang._('off') }}" + ')</span>';
-                        }
-                        if (row.listed) {
-                            return '<span class="label label-danger">' + "{{ lang._('blocked') }}" + '</span>';
-                        }
-                        const quoted = function (v) {
-                            return String(v === null || v === undefined ? '' : v).replace(/"/g, '&quot;');
-                        };
-                        return '<button type="button" class="btn btn-default btn-xs pg-block" data-row-id="' + quoted(row.mac) +
-                            '" data-ip="' + quoted(row.ip) + '" data-vendor="' + quoted(row.vendor) + '">' + "{{ lang._('Block') }}" + '</button>';
-                    }
+                    commands: block_button,
+                    block: block_button
                 }
             }
         });
@@ -157,7 +164,7 @@
                 '<br/><br/><code>' + $('<div/>').text(mac + '  ' + ip).html() + '</code>',
                 "{{ lang._('Yes') }}", "{{ lang._('Cancel') }}", function () {
                     ajaxCall('/api/portguard/settings/add_device', {'device': {'enabled': '1', 'mac': mac,
-                        'description': vendor + ' ' + ip}}, function (data) {
+                        'description': (vendor + ' ' + ip).trim()}}, function (data) {
                         if (!data || data.result !== 'saved') {
                             /* Refused - listed already, though switched off, say: the model's reasons,
                                not the note that the list has changed, which it has not (2026-10-29). */

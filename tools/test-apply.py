@@ -24,7 +24,8 @@ nor of one with the firewall disabled, which writes no rules, nor does the empty
 nor /tmp/rules.error alone, which OPNsense writes of an alias of ports by URL too. A configuration another page
 saves while Apply is under way is kept, with Apply's own change. And the page: what changed in grey, an Apply that failed in red with why, one that
 brought no answer said as that and not as "Nothing to change.", the note that the list has changed shown for each
-change OPNsense's grid makes and left standing until an Apply went well, and a status that did not come said so.
+change OPNsense's grid makes and left standing until an Apply went well, a status that did not come said so, and
+Block beside each device seen, under the name OPNsense's grid asks for.
 
     python3 tools/test-apply.py"""
 import json
@@ -260,7 +261,7 @@ check('apply.php, another page saving its setting meanwhile: both changes are in
 # ----------------------------------------------------------------------------------------------------- the page
 JQUERY = r'''
 /* in place of jQuery and of OPNsense's own: each element's words, class and whether it is shown, by its selector */
-const seen = {}, clicks = {}, events = {};
+const seen = {}, clicks = {}, events = {}, grids = {};
 const known = {};
 const $ = function (what) {
     const name = typeof what === 'string' ? what : (what && what.name) || '?';
@@ -276,6 +277,7 @@ const $ = function (what) {
         hide: function () { note('shown', false); return me; },
         toggle: function (v) { note('shown', !!v); return me; },
         click: function (f) { clicks[name] = f; return me; },
+        UIBootgrid: function (given) { grids[name] = given; return me; },
         on: function (what, f) { events[what] = f; return me; },
         ready: function (f) { f(); return me; }
     };
@@ -331,6 +333,17 @@ else:
                              ('the grid says that its list has changed: Apply asked for', "events['settings-changed']();", True)):
         said = page(then)
         check('the page, %s' % what, said.get('stopped', said.get('#pg-apply-needed', {}).get('shown')), want)
+    # OPNsense's grid draws the column "commands" with the formatter of that name, and no other
+    DEVICE = {'mac': '02:00:00:00:00:07', 'ip': '192.0.2.7', 'vendor': 'Example "Works"', 'listed': False, 'blocks_off': False}
+    BUTTON = ('<button type="button" class="btn btn-default btn-xs pg-block" data-row-id="02:00:00:00:00:07" '
+              'data-ip="192.0.2.7" data-vendor="Example &quot;Works&quot;">Block</button>')
+    for what, row, want in (('one not blocked: Block', DEVICE, BUTTON),
+                            ('one blocked: said', dict(DEVICE, listed=True), '<span class="label label-danger">blocked</span>'),
+                            ('one blocked, its entry switched off: said', dict(DEVICE, listed=True, blocks_off=True),
+                             '<span class="label label-warning">blocked (off)</span>')):
+        said = page("const draw = grids['#grid-seen'].options.formatters.commands;\n"
+                    "seen.drawn = {text: draw ? draw({id: 'commands'}, %s) : 'nothing'};" % json.dumps(row))
+        check('the page, the Commands column of the devices seen, %s' % what, said.get('stopped', said.get('drawn', {}).get('text')), want)
     for what, status in (('failed', {}), ('told that it could not be read', {'error': 'Status could not be read.'})):
         said = page('', status=status)
         check('the page, a status that %s: said so' % what, said.get('stopped', said.get('<div class="v"/>', {}).get('text')),
