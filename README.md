@@ -26,7 +26,8 @@
 
 A device inside the network blocked by its MAC address - or every device of one maker, by the first bytes of the address - at the firewall: OPNsense resolves the addresses listed into the IP addresses the devices use, and the firewall's IP rules block those. Since 1.0.3 it can also isolate, for a time set, a device os-netreport records reaching a command-and-control list - off until it is turned on. Not done (2026-10-29): allowing only the devices listed, which is not written; and matching a frame by its type or blocking in an XGS's switch - see [Not yet, and why](#not-yet-and-why).
 
-> **1.0.7, the latest release (2026-12-31):** the Devices seen tab has its Block button beside each device.
+> **1.0.8, the latest release (2027-01-01):** a maker's name reads right on an Arabic page. **1.0.7
+> (2026-12-31):** the Devices seen tab has its Block button beside each device.
 > **1.0.6 (2026-12-28):** Apply says why the rules did not load, only a login that was made spares a device,
 > and an install is laid down whole or not at all. **1.0.5 (2026-12-26)** brought the
 > [self-check](#self-check).
