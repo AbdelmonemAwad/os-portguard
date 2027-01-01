@@ -12,6 +12,10 @@ those needs the switch.
 Plugin Changelog
 ================
 
+1.0.8
+
+* On an Arabic page a maker's name has its full stop at its end
+
 1.0.7
 
 * The Devices seen tab has its Block button beside each device again.
