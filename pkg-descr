@@ -14,7 +14,12 @@ Plugin Changelog
 
 1.0.8
 
-* On an Arabic page a maker's name has its full stop at its end
+* With the interface in Arabic a maker's name in Devices seen has its
+  full stop at its end. "REALTEK SEMICONDUCTOR CORP." was drawn with it
+  at the front
+* The folder of the menu entry can be read by every user after an
+  install from a page too. A web GUI that runs as another user than root
+  would not have shown the entry
 
 1.0.7
 
