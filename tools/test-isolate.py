@@ -446,6 +446,8 @@ with open(os.path.join(ROOT, 'src', 'opnsense', 'mvc', 'app', 'views', 'OPNsense
 check('the page: a list that could not be read is an error, not "off"',
       "data.status === 'failed' || typeof data.on !== 'boolean'" in volt, True)
 check('the page: device names through plain()', volt.count("text(plain(d.name || ''))"), 2)
+check('the page: a maker\'s name begins as its own letters do, its full stop at its end on an Arabic page too',
+      '.tabulator-cell[tabulator-field="vendor"] { unicode-bidi: plaintext; ' in volt, True)
 check('the page: the message of a list not read and of an Undo that failed through plain() too',
       volt.count('plain(data.message)'), 2)
 # the settings' help and the tab say what the code checks: the HA peer's addresses, a login rather than a connection,
