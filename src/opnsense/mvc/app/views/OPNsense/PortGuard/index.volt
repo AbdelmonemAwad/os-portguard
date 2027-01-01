@@ -30,6 +30,8 @@
     .xgs-card .fa { opacity: 0.35; float: inline-end; font-size: 18px; margin-top: 2px; }
     .xgs-head { padding-top: 5px; padding-bottom: 5px; font-size: 16px; }
     /* KIT-CSS-END */
+    /* a maker's name begins as its own letters do: on an Arabic page "CORP." had its full stop in front of the name */
+    .tabulator-cell[tabulator-field="vendor"] { unicode-bidi: plaintext; text-align: -webkit-match-parent; text-align: match-parent; }
     /* A grid whose columns fill the width shows a one-pixel sideways bar when no vertical one takes
        the difference; wide screens never need to scroll it sideways. */
     @media (min-width: 768px) {
